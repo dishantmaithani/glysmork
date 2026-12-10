@@ -34,10 +34,16 @@ pip install -r $PROJECT_DIR/requirements.txt
 
 # 6. Setup Database (Postgres)
 echo "Configuring Database..."
+# Random DB password per server (was a hardcoded "password123"). Reuse the one in .env if present.
+if [ -f "$PROJECT_DIR/.env" ] && grep -q '^DATABASE_URL=' "$PROJECT_DIR/.env"; then
+    DB_PASS=$(grep '^DATABASE_URL=' "$PROJECT_DIR/.env" | sed -E 's#^DATABASE_URL=postgres://[^:]+:([^@]+)@.*#\1#')
+else
+    DB_PASS=$(openssl rand -hex 24)
+fi
 # Only create if it doesn't exist (primitive check)
 if ! sudo -u postgres psql -lqt | cut -d \| -f 1 | grep -qw chat; then
     sudo -u postgres psql -c "CREATE DATABASE chat;"
-    sudo -u postgres psql -c "CREATE USER chatuser WITH PASSWORD 'password123';"
+    sudo -u postgres psql -c "CREATE USER chatuser WITH PASSWORD '$DB_PASS';"
     sudo -u postgres psql -c "ALTER ROLE chatuser SET client_encoding TO 'utf8';"
     sudo -u postgres psql -c "ALTER ROLE chatuser SET default_transaction_isolation TO 'read committed';"
     sudo -u postgres psql -c "ALTER ROLE chatuser SET timezone TO 'UTC';"
@@ -54,7 +60,7 @@ if [ ! -f "$PROJECT_DIR/.env" ]; then
     cat <<EOF > $PROJECT_DIR/.env
 DEBUG=False
 SECRET_KEY=$(openssl rand -base64 32)
-DATABASE_URL=postgres://chatuser:password123@localhost/chat
+DATABASE_URL=postgres://chatuser:$DB_PASS@localhost/chat
 REDIS_URL=redis://localhost:6379
 ALLOWED_HOSTS=*
 EOF

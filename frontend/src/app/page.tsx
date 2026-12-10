@@ -100,7 +100,7 @@ export default function Home() {
           </h1>
 
           <p className="text-[16px] sm:text-[18px] text-slate-600 mb-8 md:mb-10 max-w-[480px] leading-relaxed font-medium">
-            Not another algorithm. Describe a topic, a mindset, or an expertise. Our smart engine connects you to the exact person you need to scale your growth instantly.
+            Type who you want to meet, like &ldquo;a Python developer who loves chess&rdquo; or &ldquo;a designer to build an app with&rdquo;, and Glysmork finds people who match.
           </p>
 
           {/* Action Buttons */}
@@ -113,22 +113,16 @@ export default function Home() {
             </Link>
             <Link href="/login" className="w-full sm:w-auto">
               <button className="w-full sm:w-auto px-9 py-4 rounded-full bg-white/50 backdrop-blur-md text-slate-800 text-[16px] font-semibold flex items-center justify-center transition-all border border-white/60 shadow-sm hover:bg-white/80 hover:shadow-md hover:-translate-y-1">
-                Learn More
+                Sign In
               </button>
             </Link>
           </div>
 
-          {/* Connected Social Proof Line */}
-          <div className="flex items-center gap-3 sm:gap-4 bg-white/40 backdrop-blur-xl px-4 py-2 rounded-full border border-white/60 shadow-sm w-full max-w-max mx-auto sm:mx-0">
-            <div className="flex -space-x-3 shrink-0">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="w-8 h-8 rounded-full border-2 border-slate-100 bg-slate-200 overflow-hidden relative z-10 transition-transform hover:z-20 hover:scale-110 object-cover">
-                  <img src={`https://i.pravatar.cc/100?img=${i + 22}`} className="w-full h-full object-cover" alt="User" />
-                </div>
-              ))}
-            </div>
+          {/* Early-access line (honest: no invented user counts or stock faces) */}
+          <div className="flex items-center gap-3 bg-white/40 backdrop-blur-xl px-4 py-2 rounded-full border border-white/60 shadow-sm w-full max-w-max mx-auto sm:mx-0">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
             <span className="text-[12px] sm:text-[14px] font-medium text-slate-700 pr-2 whitespace-nowrap">
-              Joined by <strong className="text-slate-900 font-bold">25k+</strong> pros
+              Now in early access &middot; <strong className="text-slate-900 font-bold">be one of the first members</strong>
             </span>
           </div>
         </div>
@@ -151,7 +145,7 @@ export default function Home() {
             </div>
             <h3 className="text-[22px] sm:text-[26px] font-semibold mb-2 sm:mb-3 text-slate-800 tracking-[-0.03em]">Smart Matching</h3>
             <p className="text-[14px] sm:text-[15px] text-slate-500 font-medium leading-relaxed">
-              Every profile is analyzed for pure conceptual compatibility and personality resonance.
+              Your words are matched against each person’s interests and skills, by meaning, not just keywords.
             </p>
           </motion.div>
 
@@ -169,7 +163,7 @@ export default function Home() {
               <span className="text-[10px] font-bold text-slate-400">01</span>
             </div>
             <h3 className="text-[14px] sm:text-[16px] font-semibold mb-1 text-slate-800 tracking-tight">Intent Search</h3>
-            <p className="text-[12px] sm:text-[13px] text-slate-500 font-medium leading-relaxed">Specify exactly who you need to meet instantly.</p>
+            <p className="text-[12px] sm:text-[13px] text-slate-500 font-medium leading-relaxed">Describe the person you need in your own words.</p>
           </motion.div>
 
           {/* Bottom Right Overlapping Card (Direct Connection) */}
@@ -183,10 +177,10 @@ export default function Home() {
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-orange-50 flex items-center justify-center border border-orange-100">
                 <Network className="text-orange-500 w-3 h-3 sm:w-4 sm:h-4" />
               </div>
-              <span className="text-[10px] font-bold text-slate-400">03</span>
+              <span className="text-[10px] font-bold text-slate-400">02</span>
             </div>
             <h3 className="text-[14px] sm:text-[16px] font-semibold mb-1 text-slate-800 tracking-tight">Direct Connection</h3>
-            <p className="text-[12px] sm:text-[13px] text-slate-500 font-medium leading-relaxed">Get instantly routed, bypassing all the noise.</p>
+            <p className="text-[12px] sm:text-[13px] text-slate-500 font-medium leading-relaxed">Chat or call your matches straight away.</p>
           </motion.div>
         </div>
       </div>

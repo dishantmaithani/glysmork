@@ -228,12 +228,11 @@ class AIOnboardingQuizView(APIView):
                 profile.interests = interests_list
                 profile.expertise_areas = expertise_list
 
-                # Generate embeddings for neural search
+                # Generate embeddings for neural search: one vector per item, so someone
+                # with many interests still matches strongly on each of them
                 try:
-                    if interests_list:
-                        profile.interests_embedding = get_embedding(", ".join(interests_list))
-                    if expertise_list:
-                        profile.expertise_embedding = get_embedding(", ".join(expertise_list))
+                    from matchmaking.engine import refresh_profile_embeddings
+                    refresh_profile_embeddings(profile, save=False)
                 except Exception as emb_e:
                     print(f"DEBUG: Embedding failed for user {profile.user.username}: {emb_e}")
 
