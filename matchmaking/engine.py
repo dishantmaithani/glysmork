@@ -785,15 +785,20 @@ def profile_similarity(a, b):
     shared = [x for x in a_items if any(_word_match(x, y) or _word_match(y, x) for y in b_items)]
     shared = list(dict.fromkeys(shared))
 
+    a_vecs = [v for e in (getattr(a, 'interests_embedding', None), getattr(a, 'expertise_embedding', None)) for v in _vectors(e)]
+    b_vecs = [v for e in (getattr(b, 'interests_embedding', None), getattr(b, 'expertise_embedding', None)) for v in _vectors(e)]
     best = 0.0
-    for ea in (getattr(a, 'interests_embedding', None), getattr(a, 'expertise_embedding', None)):
-        for va in _vectors(ea):
-            for eb in (getattr(b, 'interests_embedding', None), getattr(b, 'expertise_embedding', None)):
-                for vb in _vectors(eb):
-                    best = max(best, calibrate(cosine_similarity(va, vb)))
+    if a_vecs and b_vecs:
+        # For each of A's items, how well B covers it. With one vector per item, taking
+        # only the single best pair made anyone sharing ONE interest a 100% match; the
+        # average of A's top 3 rewards sharing several things.
+        per_item = sorted((max(calibrate(cosine_similarity(va, vb)) for vb in b_vecs) for va in a_vecs),
+                          reverse=True)
+        k = min(3, len(per_item))
+        best = sum(per_item[:k]) / k
     if shared:
         # each literally shared interest is strong evidence
-        best = max(best, min(1.0, 0.6 + 0.2 * len(shared)))
+        best = max(best, min(1.0, 0.5 + 0.15 * len(shared)))
     return best, shared
 
 
