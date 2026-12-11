@@ -171,7 +171,7 @@ export default function Home() {
             initial={{ opacity: 0, x: 30, y: 30 }} 
             animate={{ opacity: 1, x: 0, ...floatingAnimate }} 
             transition={{ delay: 0.6, ...floatingTransition }}
-            className="absolute z-20 bottom-[0%] sm:bottom-[8%] right-[0%] xl:right-[-12%] w-[85%] sm:w-[300px] bg-white/90 backdrop-blur-xl border border-white/80 p-4 sm:p-5 rounded-[24px] sm:rounded-[28px] shadow-[0_25px_50px_-15px_rgba(0,0,0,0.1)]"
+            className="absolute z-20 bottom-[0%] sm:bottom-[8%] right-[0%] xl:right-[-4%] 2xl:right-[-12%] w-[85%] sm:w-[300px] bg-white/90 backdrop-blur-xl border border-white/80 p-4 sm:p-5 rounded-[24px] sm:rounded-[28px] shadow-[0_25px_50px_-15px_rgba(0,0,0,0.1)]"
           >
             <div className="flex justify-between items-center mb-3 sm:mb-4">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-orange-50 flex items-center justify-center border border-orange-100">
