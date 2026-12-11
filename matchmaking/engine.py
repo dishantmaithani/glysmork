@@ -61,6 +61,12 @@ practitioner practitioners
 """.split())
 
 
+# A concept found only in the other field than the one the AI named
+CROSS_FIELD_WEIGHT = 0.9
+# An exact_match that is not a literal hit, judged by meaning instead
+EXACT_MISS_WEIGHT = 0.9
+
+
 def _core_terms(text):
     """Text with filler + generic role words removed ("Python developer" -> "python")."""
     words = re.findall(r"[a-z0-9+#']+", (text or '').lower())
@@ -409,7 +415,7 @@ class MatchEvaluator:
             self.concept_embeddings[config_value] = get_embedding(config_value)
         return self.concept_embeddings[config_value]
 
-    def _concept_score(self, value, field, profile, semantic_only=False):
+    def _concept_score(self, value, field, profile, semantic_only=False, cross_field=True):
         """How strongly `profile` matches the concept `value` (calibrated 0..1)."""
         val = str(value or '').strip()
         interests = [str(x) for x in (profile.interests or [])]
@@ -451,11 +457,15 @@ class MatchEvaluator:
         for emb in targets:
             for v in _vectors(emb):
                 best = max(best, calibrate(cosine_similarity(c_vec, v)))
-        if best == 0.0 and field != 'any':
-            # Asked about interests but they only list it as expertise (or vice versa)
-            for emb in (getattr(profile, 'interests_embedding', None), getattr(profile, 'expertise_embedding', None)):
-                for v in _vectors(emb):
-                    best = max(best, 0.8 * calibrate(cosine_similarity(c_vec, v)))
+        if field != 'any':
+            # The AI often guesses the wrong field: "angel investor" gets tagged as
+            # expertise while the person lists "angel investing" under interests, and
+            # "chef" as expertise for someone whose interests say "cooking". Look in the
+            # other field too, slightly discounted, so they are not missed.
+            other = 'expertise' if field == 'interests' else 'interests'
+            if cross_field:
+                cross = self._concept_score(value, other, profile, semantic_only=semantic_only, cross_field=False)
+                best = max(best, CROSS_FIELD_WEIGHT * cross)
         return best
 
     def _exclusion_score(self, value, profile):
@@ -515,11 +525,15 @@ class MatchEvaluator:
         elif node_type == "exact_match":
             v = str(value or '')
             if field == "expertise":
-                base = 1.0 if any(_word_match(v, x) for x in (profile.expertise_areas or [])) else 0.0
+                hit = any(_word_match(v, x) for x in (profile.expertise_areas or []))
             elif field == "interests":
-                base = 1.0 if any(_word_match(v, x) for x in (profile.interests or [])) else 0.0
+                hit = any(_word_match(v, x) for x in (profile.interests or []))
             else:
-                base = 1.0 if _word_match(v, profile.bio or '') else 0.0
+                hit = _word_match(v, profile.bio or '')
+            # The AI uses exact_match for ordinary phrases too ("angel investor"). A
+            # literal hit is a full match; otherwise judge by meaning, slightly discounted,
+            # instead of dropping everyone who words it differently ("angel investing").
+            base = 1.0 if hit else EXACT_MISS_WEIGHT * self._concept_score(value, field, profile)
         else:
             base = self._concept_score(value, field, profile)
 
