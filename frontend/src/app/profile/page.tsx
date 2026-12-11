@@ -21,7 +21,7 @@ export default function ProfilePage() {
     const [editLanguageInput, setEditLanguageInput] = useState('');
     const [editLatitude, setEditLatitude] = useState<number | null>(null);
     const [editLongitude, setEditLongitude] = useState<number | null>(null);
-    const [editOfflineSearch, setEditOfflineSearch] = useState<boolean>(false);
+    const [editOfflineSearch, setEditOfflineSearch] = useState<boolean>(true);
     const [saving, setSaving] = useState(false);
 
     // Avatar state
@@ -124,7 +124,7 @@ export default function ProfilePage() {
             setEditLanguages(data.languages || []);
             setEditLatitude(data.latitude || null);
             setEditLongitude(data.longitude || null);
-            setEditOfflineSearch(data.available_for_offline_search || false);
+            setEditOfflineSearch(data.available_for_offline_search ?? true);
         } catch (err) {
             console.error("Failed to load profile", err);
             setError('Could not load your AI profile insights.');
@@ -437,8 +437,8 @@ export default function ProfilePage() {
                                                 <div className={`dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${editOfflineSearch ? 'transform translate-x-4' : ''}`}></div>
                                             </div>
                                             <div>
-                                                <span className="text-[11px] font-bold text-slate-700 block uppercase tracking-widest">Available for Offline Search</span>
-                                                <span className="text-[9px] text-slate-400 block mt-1 leading-relaxed">Opt-in to be discovered by others when you're offline.<br/>Automatically turns off daily at 12 PM GMT for privacy.</span>
+                                                <span className="text-[11px] font-bold text-slate-700 block uppercase tracking-widest">Show me when I’m offline</span>
+                                                <span className="text-[9px] text-slate-400 block mt-1 leading-relaxed">People can find you in Smart Search and send a request or message while you’re away.<br/>Turn off to hide your profile until you’re online.</span>
                                             </div>
                                         </label>
                                     </div>

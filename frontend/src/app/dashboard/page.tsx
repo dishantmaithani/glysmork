@@ -943,9 +943,9 @@ export default function Dashboard() {
                             <label className="flex items-center justify-between cursor-pointer group">
                                 <div className="flex flex-col">
                                     <span className="text-[11px] font-bold text-slate-700 uppercase tracking-widest flex items-center gap-2">
-                                        Available for Offline Search
+                                        Show me when I’m offline
                                     </span>
-                                    <span className="text-[9px] text-slate-400 mt-1 leading-relaxed">Opt-in to be discovered by others when you're offline.<br/>Automatically turns off daily at 12 PM GMT for privacy.</span>
+                                    <span className="text-[9px] text-slate-400 mt-1 leading-relaxed">People can find you in Smart Search and send a request or message while you’re away.<br/>Turn off to hide your profile until you’re online.</span>
                                 </div>
                                 <div className="relative flex-shrink-0">
                                     <input

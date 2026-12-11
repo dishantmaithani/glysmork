@@ -22,6 +22,10 @@ genai.configure(api_key=os.environ.get('GEMINI_API_KEY'))
 import math
 import re
 
+# Smart Search: how many profiles are scored per search, and how many results are shown
+MAX_CANDIDATES = int(os.environ.get('SEARCH_MAX_CANDIDATES', 300))
+MAX_RESULTS = int(os.environ.get('SEARCH_MAX_RESULTS', 8))
+
 def get_commonality_reason(p1, p2):
     """Calculates commonalities between two profiles based on structured data."""
     interests1 = p1.interests if isinstance(p1.interests, list) else []
@@ -363,7 +367,7 @@ class JoinMatchmakingView(APIView):
             if candidates_with_reasons == "NO_ONLINE_CANDIDATES":
                 return Response({
                     "status": "no_online_users",
-                    "message": "There are no potential candidates online right now."
+                    "message": "Nobody is on Glysmork yet who can be matched. Try again later or invite people you know."
                 })
             elif candidates_with_reasons:
                 user.profile.successful_searches += 1
@@ -463,12 +467,17 @@ class JoinMatchmakingView(APIView):
             
         candidates_qs = candidates_qs.exclude(user_id__in=friend_ids)
 
-        # --- PRE-FILTER: Online Status for Live Search ---
+        # --- PRE-FILTER: who can be found ---
+        # People online right now (seen in the last 2 minutes), plus people who are
+        # offline but allow it (available_for_offline_search, on by default with an
+        # opt-out). Before, live search looked ONLY at people online in the last 2
+        # minutes, so with few users it nearly always said "no one is online".
+        from django.utils import timezone
+        from datetime import timedelta
+        two_mins_ago = timezone.now() - timedelta(minutes=2)
         if not is_offline:
-            from django.utils import timezone
-            from datetime import timedelta
-            two_mins_ago = timezone.now() - timedelta(minutes=2)
-            candidates_qs = candidates_qs.filter(last_seen__gte=two_mins_ago)
+            candidates_qs = candidates_qs.filter(
+                Q(last_seen__gte=two_mins_ago) | Q(available_for_offline_search=True))
         else:
             candidates_qs = candidates_qs.filter(available_for_offline_search=True)
 
@@ -498,10 +507,11 @@ class JoinMatchmakingView(APIView):
         # --- FILTER: Language (ANY of) — in Python; SQLite can't do JSON `contains` ---
         if language_filter:
             from matchmaking.engine import speaks_any
-            candidates = [p for p in candidates_qs.order_by('-last_seen')[:500]
-                          if speaks_any(p, language_filter)][:40]
+            candidates = [p for p in candidates_qs.order_by('-last_seen')[:1000]
+                          if speaks_any(p, language_filter)][:MAX_CANDIDATES]
         else:
-            candidates = list(candidates_qs.order_by('-last_seen')[:40])
+            # Most recently active first, so online people are always in the pool
+            candidates = list(candidates_qs.order_by('-last_seen')[:MAX_CANDIDATES])
 
         # --- POST-FILTER: Distance (Haversine, Python-side) ---
         if distance_km > 0 and user_profile.latitude is not None and user_profile.longitude is not None:
@@ -524,9 +534,10 @@ class JoinMatchmakingView(APIView):
             else:
                 matches, ast_tree = run_hybrid_discovery(intent, candidates, searcher_profile=user_profile if use_onboarding_data else None)
 
-            # Format results in descending score order
+            # Online matches first (they can talk now), then offline ones; each by score
+            matches = sorted(matches, key=lambda m: not m["profile"].is_online())
             results = []
-            for match_data in matches[:5]:
+            for match_data in matches[:MAX_RESULTS]:
                 p = match_data["profile"]
                 v_score = match_data["vector_score"]
                 terms = match_data.get("matched_terms") or []
@@ -597,11 +608,11 @@ class JoinMatchmakingView(APIView):
                     })
             
             # Sort by score descending
-            fallback_results.sort(key=lambda x: x['score'], reverse=True)
+            fallback_results.sort(key=lambda x: (not x.get('is_online'), -x['score']))
 
             # (Removed: when nothing matched, this used to return the 5 most recently active
             #  users as fake "60% matches" — i.e. random results.)
-            return fallback_results[:5]
+            return fallback_results[:MAX_RESULTS]
 
 class FriendshipActionView(APIView):
     """
