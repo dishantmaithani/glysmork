@@ -8,6 +8,10 @@ load_dotenv()
 # Note: Part 7 asked for Postgres UUIDs, but to run this easily on your local machine with the existing setup, 
 # we are using SQLite. For production, switch this to a PostgreSQL URL.
 DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///db.sqlite3")
+# Django (dj-database-url) accepts "postgres://", but SQLAlchemy only knows "postgresql://"
+# and crashes with "Can't load plugin: sqlalchemy.dialects:postgres".
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = "postgresql://" + DATABASE_URL[len("postgres://"):]
 
 # Gemini Setup
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
