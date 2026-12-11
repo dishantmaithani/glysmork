@@ -19,8 +19,32 @@ const dancingScript = Dancing_Script({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://www.glysmork.com"),
   title: "Glysmork — Find Exactly Who You Need",
   description: "The Universal Connection Engine. Describe the person you need, and our AI finds them from the community. Not dating. Not random. Precise.",
+  applicationName: "Glysmork",
+  keywords: ["Glysmork", "networking", "find co-founder", "AI networking", "meet people", "professional networking India"],
+  alternates: { canonical: "/" },
+  robots: { index: true, follow: true },
+  openGraph: {
+    type: "website",
+    url: "https://www.glysmork.com",
+    siteName: "Glysmork",
+    title: "Glysmork — Find Exactly Who You Need",
+    description: "Describe the person you need, and our AI finds them from the community.",
+    images: [{ url: "/logo.png", alt: "Glysmork" }],
+  },
+  twitter: {
+    card: "summary",
+    title: "Glysmork — Find Exactly Who You Need",
+    description: "Describe the person you need, and our AI finds them from the community.",
+    images: ["/logo.png"],
+  },
+  // To verify the site in Google Search Console with the "HTML tag" method,
+  // set NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION to the code Google gives you.
+  verification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+    : undefined,
 };
 
 import { ThemeProvider } from "@/components/ThemeProvider";
