@@ -391,7 +391,11 @@ export default function ProfilePage() {
                                                 <option value="GB">United Kingdom</option>
                                                 <option value="CA">Canada</option>
                                                 <option value="AU">Australia</option>
-                                                {/* Add more as needed */}
+                                                {/* Same countries the search filter offers, so that filter can find people */}
+                                                <option value="DE">Germany</option>
+                                                <option value="FR">France</option>
+                                                <option value="BR">Brazil</option>
+                                                <option value="JP">Japan</option>
                                             </select>
                                             <button 
                                                 onClick={handleGetLocation}

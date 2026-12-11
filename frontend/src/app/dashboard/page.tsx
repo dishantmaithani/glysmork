@@ -781,6 +781,9 @@ export default function Dashboard() {
                         {/* Expanded Filter Drawer */}
                         {showFilters && (
                             <div className="w-full max-w-xl mb-8 p-4 sm:p-5 bg-white border border-slate-200/50 rounded-2xl flex flex-col sm:flex-row flex-wrap gap-4 items-start sm:items-end shadow-sm">
+                                <p className="w-full text-[11px] text-slate-500">
+                                    Filters apply to Smart Search, Persona Match and Roulette. They use the country, languages, gender and location people set on their profile, so people who left those blank won&apos;t show up when a filter is on.
+                                </p>
                                 <div className="flex flex-col gap-2 w-full sm:w-auto sm:min-w-[280px]">
                                     <label className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest">Countries {countryFilter.length > 0 && `(${countryFilter.length})`}</label>
                                     <div className="flex flex-wrap gap-1.5">

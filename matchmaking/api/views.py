@@ -54,6 +54,14 @@ def get_commonality_reason(p1, p2):
         
     return f"Neural Overlap detected: You both have {', and '.join(reasons)}."
 
+def distance_box(lat, lon, km):
+    """(lat_range, lon_range) of a box that contains every point within `km` of (lat, lon)."""
+    import math
+    dlat = km / 111.0
+    dlon = km / (111.0 * max(0.01, math.cos(math.radians(lat))))
+    return (lat - dlat, lat + dlat), (lon - dlon, lon + dlon)
+
+
 def haversine_km(lat1, lon1, lat2, lon2):
     """Return the great-circle distance in km between two GPS points."""
     R = 6371  # Earth radius km
@@ -291,22 +299,12 @@ class JoinMatchmakingView(APIView):
                 # 3. Language filter (match ANY of the selected languages) — applied in
                 #    Python below; SQLite can't do JSON `contains` (it crashed the search).
 
-                # --- 4. GEOSPATIAL FILTER (Geohash Optimization) ---
+                # --- 4. DISTANCE FILTER: rough box in the database, exact check below ---
+                # (Was a geohash prefix, but only the searcher ever got a geohash, so
+                #  nobody else could pass it and the distance filter always found no one.)
                 if distance_km > 0 and user.profile.latitude is not None and user.profile.longitude is not None:
-                    from matchmaking.utils import geohash_encode
-                    if not user.profile.geohash:
-                        user.profile.geohash = geohash_encode(user.profile.latitude, user.profile.longitude)
-                        user.profile.save(update_fields=['geohash'])
-                    
-                    # 1: 5000km, 2: 1250km, 3: 156km, 4: 39km, 5: 4.9km
-                    precision = 1
-                    if distance_km <= 5: precision = 5
-                    elif distance_km <= 40: precision = 4
-                    elif distance_km <= 160: precision = 3
-                    elif distance_km <= 1250: precision = 2
-                    
-                    prefix = user.profile.geohash[:precision]
-                    query = query.filter(user__profile__geohash__startswith=prefix)
+                    box = distance_box(user.profile.latitude, user.profile.longitude, distance_km)
+                    query = query.filter(user__profile__latitude__range=box[0], user__profile__longitude__range=box[1])
 
                 if language_filter:
                     from matchmaking.engine import speaks_any
@@ -360,10 +358,21 @@ class JoinMatchmakingView(APIView):
                 country_filter=country_filter,
                 language_filter=language_filter,
                 distance_km=distance_km,
+                gender_filter=gender_filter,
                 use_onboarding_data=use_onboarding_data,
                 is_offline=is_offline,
                 persona=is_persona,
             )
+            if candidates_with_reasons == "NEEDS_LOCATION":
+                return Response({
+                    "status": "no_results",
+                    "message": "To use the distance filter, allow location access in your browser (or tap Sync GPS on your profile), then search again.",
+                })
+            if candidates_with_reasons == "FILTERED_OUT":
+                return Response({
+                    "status": "no_results",
+                    "message": "Nobody matches your filters yet. Try removing a filter (country, language, distance or gender).",
+                })
             if candidates_with_reasons == "NO_ONLINE_CANDIDATES":
                 return Response({
                     "status": "no_online_users",
@@ -438,7 +447,7 @@ class JoinMatchmakingView(APIView):
             "mode": intent.lower().split()[-1] if intent.lower().startswith("random opposite gender") else "chat"
         })
 
-    def attempt_discovery(self, user, intent, country_filter=None, language_filter=None, distance_km=0, use_onboarding_data=False, is_offline=False, persona=False):
+    def attempt_discovery(self, user, intent, country_filter=None, language_filter=None, distance_km=0, use_onboarding_data=False, is_offline=False, persona=False, gender_filter='A'):
         """
         AST Vector Search Engine: Parses intent into a strictly evaluated Boolean AST with numpy vector embeddings.
         """
@@ -481,28 +490,28 @@ class JoinMatchmakingView(APIView):
         else:
             candidates_qs = candidates_qs.filter(available_for_offline_search=True)
 
+        # The distance filter needs YOUR location. Before, it was silently ignored when
+        # you hadn't shared it, so the slider looked like it did nothing.
+        if distance_km > 0 and (user_profile.latitude is None or user_profile.longitude is None):
+            return "NEEDS_LOCATION"
+
+        # Remember whether anyone was there before the filters, so an empty result can
+        # say "nobody matches your filters" instead of "nobody is on Glysmork".
+        any_filter = bool(country_filter or language_filter or distance_km > 0 or gender_filter in ('M', 'F'))
+        pool_before_filters = candidates_qs.exists() if any_filter else True
+
+        # --- PRE-FILTER: Gender (was only used by Roulette; Smart Search ignored it) ---
+        if gender_filter in ('M', 'F'):
+            candidates_qs = candidates_qs.filter(gender=gender_filter)
+
         # --- PRE-FILTER: Country (Multiple) ---
         if country_filter:
             candidates_qs = candidates_qs.filter(country__in=country_filter)
 
-        # --- PRE-FILTER: Geohash (Scale Optimization) ---
-        if distance_km > 0 and user_profile.latitude is not None and user_profile.longitude is not None:
-            from matchmaking.utils import geohash_encode
-            if not user_profile.geohash:
-                user_profile.geohash = geohash_encode(user_profile.latitude, user_profile.longitude)
-                user_profile.save(update_fields=['geohash'])
-            
-            # Determine prefix length based on distance
-            # 1: 5000km, 2: 1250km, 3: 156km, 4: 39km, 5: 4.9km
-            precision = 1
-            if distance_km <= 5: precision = 5
-            elif distance_km <= 40: precision = 4
-            elif distance_km <= 160: precision = 3
-            elif distance_km <= 1250: precision = 2
-            
-            prefix = user_profile.geohash[:precision]
-            candidates_qs = candidates_qs.filter(geohash__startswith=prefix)
-
+        # --- PRE-FILTER: Distance — rough box in the database; exact check further down ---
+        if distance_km > 0:
+            box = distance_box(user_profile.latitude, user_profile.longitude, distance_km)
+            candidates_qs = candidates_qs.filter(latitude__range=box[0], longitude__range=box[1])
 
         # --- FILTER: Language (ANY of) — in Python; SQLite can't do JSON `contains` ---
         if language_filter:
@@ -521,6 +530,8 @@ class JoinMatchmakingView(APIView):
                 return haversine_km(user_profile.latitude, user_profile.longitude, p.latitude, p.longitude) <= distance_km
             candidates = [p for p in candidates if within_range(p)]
 
+        if not candidates and any_filter and pool_before_filters:
+            return "FILTERED_OUT"
         if not candidates:
             print("DEBUG: Vector Search - No candidates found in database!")
             return "NO_ONLINE_CANDIDATES" if not is_offline else []

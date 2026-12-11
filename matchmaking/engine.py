@@ -839,8 +839,25 @@ def speaks_any(profile, languages):
     lookups — `languages__contains=[...]` crashed every search that used a language filter."""
     if not languages:
         return True
-    mine = {str(x).strip().lower() for x in (getattr(profile, 'languages', None) or [])}
-    return any(str(l).strip().lower() in mine for l in languages)
+    mine = {_lang_code(x) for x in (getattr(profile, 'languages', None) or [])}
+    return any(_lang_code(l) in mine for l in languages)
+
+
+# The filter sends codes ("hi") but people type names on their profile ("Hindi"),
+# so the language filter never matched anyone. Compare both as codes.
+_LANG_NAMES = {
+    'english': 'en', 'hindi': 'hi', 'spanish': 'es', 'espanol': 'es', 'español': 'es',
+    'chinese': 'zh', 'mandarin': 'zh', 'french': 'fr', 'german': 'de', 'portuguese': 'pt',
+    'japanese': 'ja', 'russian': 'ru', 'bengali': 'bn', 'bangla': 'bn', 'tamil': 'ta',
+    'telugu': 'te', 'marathi': 'mr', 'gujarati': 'gu', 'kannada': 'kn', 'malayalam': 'ml',
+    'punjabi': 'pa', 'urdu': 'ur', 'odia': 'or', 'oriya': 'or', 'arabic': 'ar',
+    'italian': 'it', 'korean': 'ko',
+}
+
+
+def _lang_code(value):
+    v = str(value or '').strip().lower()
+    return _LANG_NAMES.get(v, v)
 
 
 def has_profile_data(profile):
