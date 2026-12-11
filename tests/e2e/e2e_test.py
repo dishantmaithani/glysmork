@@ -6,7 +6,8 @@ search API, as the website does.
 """
 import json, secrets, sys, urllib.request
 
-API = 'http://127.0.0.1:8000/api'
+import os
+API = os.environ.get('GLYSMORK_E2E_API', 'http://127.0.0.1:8000').rstrip('/') + '/api'
 assert API.startswith('http://127.0.0.1'), 'local test only'
 RUN = secrets.token_hex(3)          # keeps usernames unique between runs
 
