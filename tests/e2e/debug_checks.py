@@ -39,7 +39,7 @@ for q in ["angel investor interested in fintech", "a chef who doesn't bake"]:
 
 print("\n===== AI SUMMARY WRITTEN BY GROQ AT ONBOARDING =====")
 u = User.objects.get(username="dbg_kiran")
-c = APIClient(); c.force_authenticate(user=u)
+c = APIClient(SERVER_NAME="localhost"); c.force_authenticate(user=u)
 r = c.post("/api/users/onboarding/analyze/", {
     "answers": {"q1": "I invest in early-stage fintech startups and mentor founders.",
                 "q2": "Weekends are for cricket and reading about venture capital."},
