@@ -48,28 +48,9 @@ def get_commonality_reason(p1, p2):
         reasons.append(f"mutual curiosity about {', '.join(list(common_topics)[:3])}")
         
     if not reasons:
-        if p1.country and p1.country == p2.country:
-             return f"Neural connection established within {p1.country}. You both explore the same geographic sector."
         return "Neural synchronization complete. Your profiles suggest a high-bandwidth intellectual connection."
         
     return f"Neural Overlap detected: You both have {', and '.join(reasons)}."
-
-def distance_box(lat, lon, km):
-    """(lat_range, lon_range) of a box that contains every point within `km` of (lat, lon)."""
-    import math
-    dlat = km / 111.0
-    dlon = km / (111.0 * max(0.01, math.cos(math.radians(lat))))
-    return (lat - dlat, lat + dlat), (lon - dlon, lon + dlon)
-
-
-def haversine_km(lat1, lon1, lat2, lon2):
-    """Return the great-circle distance in km between two GPS points."""
-    R = 6371  # Earth radius km
-    phi1, phi2 = math.radians(lat1), math.radians(lat2)
-    dphi = math.radians(lat2 - lat1)
-    dlam = math.radians(lon2 - lon1)
-    a = math.sin(dphi / 2) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlam / 2) ** 2
-    return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 class JoinMatchmakingView(APIView):
     """
@@ -87,24 +68,15 @@ class JoinMatchmakingView(APIView):
         is_offline = request.data.get('is_offline', False)
         mode_pref = request.data.get('mode', 'chat') # chat or video
         gender_filter = request.data.get('gender_filter', 'A') # M, F, or A (Any)
-        location_filter = request.data.get('location_filter', '').strip()
-        country_filter = request.data.get('country_filter', [])
         language_filter = request.data.get('language_filter', [])
 
         # Ensure they are lists (handle legacy single-string inputs if any)
-        if isinstance(country_filter, str) and country_filter:
-            country_filter = [country_filter.strip().upper()]
         if isinstance(language_filter, str) and language_filter:
             language_filter = [language_filter.strip().lower()]
         
         # Default to empty lists if they are None or weird types
-        if not isinstance(country_filter, list): country_filter = []
         if not isinstance(language_filter, list): language_filter = []
-        
-        try:
-            distance_km = max(0, int(request.data.get('distance_km', 0) or 0))  # 0 = disabled
-        except (TypeError, ValueError):
-            distance_km = 0
+
         use_onboarding_data = str(request.data.get('use_onboarding_data', 'false')).lower() in ['true', '1']
         
         if not intent and not is_offline:
@@ -149,10 +121,7 @@ class JoinMatchmakingView(APIView):
                     'intent': intent,
                     'mode': mode_pref,
                     'gender_filter': gender_filter,
-                    'location_filter': location_filter,
-                    'country_filter': country_filter,
                     'language_filter': language_filter,
-                    'distance_km_filter': distance_km,
                     'is_active': True,
                     'daily_refresh_timestamp': timezone.now()
                 }
@@ -287,43 +256,14 @@ class JoinMatchmakingView(APIView):
                     user__profile__current_intent__icontains=mode
                 )
 
-                # --- LOCATION FILTERS ---
-                # 1. Legacy plain-text location
-                if location_filter:
-                    query = query.filter(user__profile__location__icontains=location_filter)
-
-                # 2. Country filter (multiple allowed)
-                if country_filter:
-                    query = query.filter(user__profile__country__in=country_filter)
-
-                # 3. Language filter (match ANY of the selected languages) — applied in
-                #    Python below; SQLite can't do JSON `contains` (it crashed the search).
-
-                # --- 4. DISTANCE FILTER: rough box in the database, exact check below ---
-                # (Was a geohash prefix, but only the searcher ever got a geohash, so
-                #  nobody else could pass it and the distance filter always found no one.)
-                if distance_km > 0 and user.profile.latitude is not None and user.profile.longitude is not None:
-                    box = distance_box(user.profile.latitude, user.profile.longitude, distance_km)
-                    query = query.filter(user__profile__latitude__range=box[0], user__profile__longitude__range=box[1])
-
+                # Language filter (match ANY of the selected languages), in Python:
+                # SQLite can't do JSON `contains` (it crashed the search).
                 if language_filter:
                     from matchmaking.engine import speaks_any
                     pool = list(query.select_related('user__profile').order_by('?')[:200])
                     potential_match = next((l for l in pool if speaks_any(l.user.profile, language_filter)), None)
                 else:
                     potential_match = query.order_by('?').first()
-
-                # 5. Final Distance verification (precise Haversine)
-                if potential_match and distance_km > 0:
-                    my_lat = getattr(user.profile, 'latitude', None)
-                    my_lon = getattr(user.profile, 'longitude', None)
-                    if my_lat is not None and my_lon is not None:
-                        cand_lat = getattr(potential_match.user.profile, 'latitude', None)
-                        cand_lon = getattr(potential_match.user.profile, 'longitude', None)
-                        if cand_lat is None or cand_lon is None:
-                            potential_match = None  # Candidate has no location, skip
-                        elif haversine_km(my_lat, my_lon, cand_lat, cand_lon) > distance_km:
-                            potential_match = None  # Too far away (unlikely with geohash but good for edge cases)
 
                 if potential_match:
                     match = potential_match.user
@@ -355,23 +295,16 @@ class JoinMatchmakingView(APIView):
                 })
             candidates_with_reasons = self.attempt_discovery(
                 user, intent,
-                country_filter=country_filter,
                 language_filter=language_filter,
-                distance_km=distance_km,
                 gender_filter=gender_filter,
                 use_onboarding_data=use_onboarding_data,
                 is_offline=is_offline,
                 persona=is_persona,
             )
-            if candidates_with_reasons == "NEEDS_LOCATION":
-                return Response({
-                    "status": "no_results",
-                    "message": "To use the distance filter, allow location access in your browser (or tap Sync GPS on your profile), then search again.",
-                })
             if candidates_with_reasons == "FILTERED_OUT":
                 return Response({
                     "status": "no_results",
-                    "message": "Nobody matches your filters yet. Try removing a filter (country, language, distance or gender).",
+                    "message": "Nobody matches your filters yet. Try removing a filter (language or gender).",
                 })
             if candidates_with_reasons == "NO_ONLINE_CANDIDATES":
                 return Response({
@@ -447,11 +380,10 @@ class JoinMatchmakingView(APIView):
             "mode": intent.lower().split()[-1] if intent.lower().startswith("random opposite gender") else "chat"
         })
 
-    def attempt_discovery(self, user, intent, country_filter=None, language_filter=None, distance_km=0, use_onboarding_data=False, is_offline=False, persona=False, gender_filter='A'):
+    def attempt_discovery(self, user, intent, language_filter=None, use_onboarding_data=False, is_offline=False, persona=False, gender_filter='A'):
         """
         AST Vector Search Engine: Parses intent into a strictly evaluated Boolean AST with numpy vector embeddings.
         """
-        if country_filter is None: country_filter = []
         if language_filter is None: language_filter = []
         user_profile = user.profile
 
@@ -490,28 +422,14 @@ class JoinMatchmakingView(APIView):
         else:
             candidates_qs = candidates_qs.filter(available_for_offline_search=True)
 
-        # The distance filter needs YOUR location. Before, it was silently ignored when
-        # you hadn't shared it, so the slider looked like it did nothing.
-        if distance_km > 0 and (user_profile.latitude is None or user_profile.longitude is None):
-            return "NEEDS_LOCATION"
-
         # Remember whether anyone was there before the filters, so an empty result can
         # say "nobody matches your filters" instead of "nobody is on Glysmork".
-        any_filter = bool(country_filter or language_filter or distance_km > 0 or gender_filter in ('M', 'F'))
+        any_filter = bool(language_filter or gender_filter in ('M', 'F'))
         pool_before_filters = candidates_qs.exists() if any_filter else True
 
         # --- PRE-FILTER: Gender (was only used by Roulette; Smart Search ignored it) ---
         if gender_filter in ('M', 'F'):
             candidates_qs = candidates_qs.filter(gender=gender_filter)
-
-        # --- PRE-FILTER: Country (Multiple) ---
-        if country_filter:
-            candidates_qs = candidates_qs.filter(country__in=country_filter)
-
-        # --- PRE-FILTER: Distance — rough box in the database; exact check further down ---
-        if distance_km > 0:
-            box = distance_box(user_profile.latitude, user_profile.longitude, distance_km)
-            candidates_qs = candidates_qs.filter(latitude__range=box[0], longitude__range=box[1])
 
         # --- FILTER: Language (ANY of) — in Python; SQLite can't do JSON `contains` ---
         if language_filter:
@@ -521,14 +439,6 @@ class JoinMatchmakingView(APIView):
         else:
             # Most recently active first, so online people are always in the pool
             candidates = list(candidates_qs.order_by('-last_seen')[:MAX_CANDIDATES])
-
-        # --- POST-FILTER: Distance (Haversine, Python-side) ---
-        if distance_km > 0 and user_profile.latitude is not None and user_profile.longitude is not None:
-            def within_range(p):
-                if p.latitude is None or p.longitude is None:
-                    return False
-                return haversine_km(user_profile.latitude, user_profile.longitude, p.latitude, p.longitude) <= distance_km
-            candidates = [p for p in candidates if within_range(p)]
 
         if not candidates and any_filter and pool_before_filters:
             return "FILTERED_OUT"
@@ -900,36 +810,3 @@ class TestNotificationView(APIView):
             )
             return Response({"success": f"Test signal sent to user_{user.id}"})
         return Response({"error": "No channel layer"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-class UpdateLocationView(APIView):
-    """Update the logged-in user's latitude and longitude.
-    SECURITY: the `username` field is ignored — you can only set your own location."""
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        username = request.user.username
-        lat = request.data.get('latitude')
-        lng = request.data.get('longitude')
-
-        if lat is None or lng is None:
-            return Response({"error": "latitude and longitude required"}, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            from django.contrib.auth.models import User
-            lat_f, lng_f = float(lat), float(lng)
-            if not (-90 <= lat_f <= 90 and -180 <= lng_f <= 180):
-                return Response({"error": "Invalid coordinates"}, status=status.HTTP_400_BAD_REQUEST)
-            profile = request.user.profile
-            profile.latitude = lat_f
-            profile.longitude = lng_f
-            
-            # Generate Geohash for high-performance indexing
-            from matchmaking.utils import geohash_encode
-            profile.geohash = geohash_encode(profile.latitude, profile.longitude)
-            
-            profile.save()
-            return Response({"status": "Location updated", "lat": lat, "lng": lng, "geohash": profile.geohash}, status=status.HTTP_200_OK)
-        except (User.DoesNotExist, Profile.DoesNotExist):
-            return Response({"error": f"User or Profile for {username} not found"}, status=status.HTTP_404_NOT_FOUND)
-        except Exception as e:
-            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

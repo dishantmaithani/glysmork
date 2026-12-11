@@ -134,7 +134,7 @@ SYSTEM_INTENT_PREFIXES = ('room_ready', 'direct_connect', 'random opposite gende
 # ---------------------------------------------------------------------------
 # Hard Filter Priorities (checked BEFORE any vector math to save CPU cycles)
 # ---------------------------------------------------------------------------
-HARD_FILTER_FIELDS = ["age_range", "gender", "country", "languages"]
+HARD_FILTER_FIELDS = ["age_range", "gender", "languages"]
 
 def passes_hard_filters(searcher_profile, candidate_profile):
     """
@@ -161,13 +161,6 @@ def passes_hard_filters(searcher_profile, candidate_profile):
         cand_gender = getattr(candidate_profile, 'gender', 'O')
         if cand_gender != gender_pref:
             return False, f"gender mismatch (wants {gender_pref}, got {cand_gender})"
-
-    # --- Country ---
-    country_pref = prefs.get("countries")
-    if country_pref and isinstance(country_pref, list) and len(country_pref) > 0:
-        cand_country = str(getattr(candidate_profile, 'country', ''))
-        if cand_country and cand_country not in country_pref:
-            return False, f"country {cand_country} not in {country_pref}"
 
     # --- Languages ---
     lang_pref = prefs.get("languages")

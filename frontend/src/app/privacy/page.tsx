@@ -24,7 +24,7 @@ export default function PrivacyPolicy() {
                         <p className="mb-3">When you use Glysmork, we collect the following types of information:</p>
                         <ul className="list-disc ml-6 space-y-2">
                             <li><strong className="text-slate-800">Account Information:</strong> Email address, password (hashed), username, and authentication tokens from third-party providers (Google, Facebook).</li>
-                            <li><strong className="text-slate-800">Profile Data:</strong> Answers to the onboarding questionnaire, bio, interests, expertise areas, and location data (country/state/geohash).</li>
+                            <li><strong className="text-slate-800">Profile Data:</strong> Answers to the onboarding questionnaire, bio, interests, and expertise areas. Glysmork no longer asks for or uses your location.</li>
                             <li><strong className="text-slate-800">Usage Data:</strong> Timestamps of your logins, session durations, search queries, and match history.</li>
                             <li><strong className="text-slate-800">Communications:</strong> Chat transcripts, audio/video call metadata (duration, connection quality, but NOT the audio/video content itself), and support requests.</li>
                             <li><strong className="text-slate-800">Device Information:</strong> Device fingerprints, IP addresses, and Firebase Cloud Messaging tokens for push notifications.</li>

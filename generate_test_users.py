@@ -27,7 +27,6 @@ def generate_users(count=40):
             profile.age = random.randint(18, 45)
             profile.gender = random.choice(['M', 'F', 'O'])
             profile.location = random.choice(["New York", "London", "Tokyo", "Berlin", "Paris", "Sydney"])
-            profile.country = random.choice(["US", "UK", "JP", "DE", "FR", "AU"])
             
             interests_pool = ["Music", "Gaming", "Travel", "Movies", "Reading", "Technology", "Art", "Sports", "Fitness", "Food"]
             profile.interests = random.sample(interests_pool, k=random.randint(2, 4))

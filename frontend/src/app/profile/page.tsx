@@ -16,11 +16,8 @@ export default function ProfilePage() {
     const [editBio, setEditBio] = useState('');
     const [editGender, setEditGender] = useState('');
     const [editAge, setEditAge] = useState('');
-    const [editCountry, setEditCountry] = useState('');
     const [editLanguages, setEditLanguages] = useState<string[]>([]);
     const [editLanguageInput, setEditLanguageInput] = useState('');
-    const [editLatitude, setEditLatitude] = useState<number | null>(null);
-    const [editLongitude, setEditLongitude] = useState<number | null>(null);
     const [editOfflineSearch, setEditOfflineSearch] = useState<boolean>(true);
     const [saving, setSaving] = useState(false);
 
@@ -120,10 +117,7 @@ export default function ProfilePage() {
             setEditBio(data.bio || '');
             setEditGender(data.gender || 'O');
             setEditAge(data.age || '18');
-            setEditCountry(data.country || '');
             setEditLanguages(data.languages || []);
-            setEditLatitude(data.latitude || null);
-            setEditLongitude(data.longitude || null);
             setEditOfflineSearch(data.available_for_offline_search ?? true);
         } catch (err) {
             console.error("Failed to load profile", err);
@@ -145,10 +139,7 @@ export default function ProfilePage() {
                     bio: editBio,
                     gender: editGender,
                     age: parseInt(editAge) || 18,
-                    country: editCountry,
                     languages: editLanguages,
-                    latitude: editLatitude,
-                    longitude: editLongitude,
                     available_for_offline_search: editOfflineSearch
                 })
             });
@@ -178,23 +169,6 @@ export default function ProfilePage() {
 
     const removeLanguage = (lang: string) => {
         setEditLanguages(editLanguages.filter(l => l !== lang));
-    };
-
-    const handleGetLocation = () => {
-        if (!navigator.geolocation) {
-            alert("Geolocation is not supported by your browser");
-            return;
-        }
-        navigator.geolocation.getCurrentPosition(
-            (position) => {
-                setEditLatitude(position.coords.latitude);
-                setEditLongitude(position.coords.longitude);
-                alert("Neural coordinates synchronized.");
-            },
-            () => {
-                alert("Unable to retrieve your location. Please check your browser permissions.");
-            }
-        );
     };
 
     const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -378,35 +352,6 @@ export default function ProfilePage() {
                                     </div>
                                     
                                     <div>
-                                        <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 block">Country & Region</label>
-                                        <div className="flex gap-2">
-                                            <select
-                                                value={editCountry}
-                                                onChange={(e) => setEditCountry(e.target.value)}
-                                                className="flex-1 bg-white/80 border border-slate-200/60 shadow-sm rounded-2xl focus:border-slate-200 focus:bg-white/10 outline-none p-4 text-sm appearance-none cursor-pointer transition-all"
-                                            >
-                                                <option value="">Select Country</option>
-                                                <option value="IN">India</option>
-                                                <option value="US">United States</option>
-                                                <option value="GB">United Kingdom</option>
-                                                <option value="CA">Canada</option>
-                                                <option value="AU">Australia</option>
-                                                {/* Same countries the search filter offers, so that filter can find people */}
-                                                <option value="DE">Germany</option>
-                                                <option value="FR">France</option>
-                                                <option value="BR">Brazil</option>
-                                                <option value="JP">Japan</option>
-                                            </select>
-                                            <button 
-                                                onClick={handleGetLocation}
-                                                className={`px-4 bg-white/80 border ${editLatitude ? 'border-slate-200 text-green-400' : 'border-slate-200/60 shadow-sm text-slate-400'} rounded-2xl hover:bg-white/10 transition-all font-sans text-[13px] font-medium text-[10px] uppercase`}
-                                            >
-                                                {editLatitude ? '✓ Fixed' : '📍 Sync GPS'}
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    <div>
                                         <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 block">Languages (Press Enter or Comma)</label>
                                         <div className="w-full bg-white/80 border border-slate-200/60 shadow-sm rounded-2xl p-2 min-h-[56px] flex flex-wrap gap-2 items-center transition-all focus-within:border-slate-300 focus-within:bg-white/10">
                                             {editLanguages.map(lang => (
@@ -471,12 +416,6 @@ export default function ProfilePage() {
                                                 <span>{profileData?.gender === 'M' ? 'Male' : profileData?.gender === 'F' ? 'Female' : 'Other'}</span>
                                                 <span className="w-1 h-1 bg-slate-200 rounded-full" />
                                                 <span>{profileData?.age} Years Old</span>
-                                                {profileData?.country && (
-                                                    <>
-                                                        <span className="w-1 h-1 bg-slate-200 rounded-full" />
-                                                        <span className="text-slate-400/80">{profileData.country}</span>
-                                                    </>
-                                                )}
                                             </div>
                                             {profileData?.languages?.length > 0 && (
                                                 <div className="flex gap-1.5 mt-3 flex-wrap">

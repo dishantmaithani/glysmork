@@ -642,10 +642,6 @@ class AnalyticsView(APIView):
         }
         gender_stats = {gender_map.get(item['gender'], 'Unknown'): item['count'] for item in gender_data}
 
-        # Location (Country) Distribution - Top 5
-        location_data = Profile.objects.exclude(country='').values('country').annotate(count=Count('country')).order_by('-count')[:5]
-        location_stats = {str(item['country']): item['count'] for item in location_data}
-
         # Time-series: Joins over past 7 days
         growth_stats = []
         for i in range(7):
@@ -677,7 +673,6 @@ class AnalyticsView(APIView):
             "total_users": total_users,
             "active_users": active_users,
             "gender_distribution": gender_stats,
-            "top_locations": location_stats,
             "growth_trends": growth_stats,
             "top_interests": top_interests,
             "top_expertise": top_expertise

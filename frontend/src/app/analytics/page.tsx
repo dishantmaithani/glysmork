@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { fetchApi } from '@/lib/api';
-import { Activity, Users, Globe, PieChart, TrendingUp, Cpu, ArrowLeft, Brain } from 'lucide-react';
+import { Activity, Users, PieChart, TrendingUp, Cpu, ArrowLeft, Brain } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -12,7 +12,6 @@ interface AnalyticsData {
     total_users: number;
     active_users: number;
     gender_distribution: Record<string, number>;
-    top_locations: Record<string, number>;
     growth_trends: { date: string; joins: number }[];
     top_interests: Record<string, number>;
     top_expertise: Record<string, number>;
@@ -127,33 +126,6 @@ export default function AnalyticsPage() {
                                     <div className="border-t border-slate-100 w-full" />
                                     <div className="border-t border-slate-100 w-full" />
                                 </div>
-                            </div>
-                        </div>
-
-                        {/* Top Locations */}
-                        <div className="lg:col-span-4 bg-white/80 backdrop-blur-2xl border border-white p-5 sm:p-8 rounded-[24px] sm:rounded-[32px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] flex flex-col justify-between">
-                            <h3 className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 mb-8">
-                                <Globe className="w-4 h-4 text-purple-400" /> Regional Reach
-                            </h3>
-                            <div className="space-y-6 flex-1 h-full">
-                                {Object.entries(data.top_locations).map(([country, count]) => (
-                                    <div key={country} className="space-y-2">
-                                        <div className="flex justify-between text-[10px] uppercase font-bold text-slate-600">
-                                            <span>{country || "Unknown Region"}</span>
-                                            <span className="text-purple-500">{count}</span>
-                                        </div>
-                                        <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                            <motion.div 
-                                                initial={{ width: 0 }}
-                                                animate={{ width: `${(count / Math.max(...Object.values(data.top_locations))) * 100}%` }}
-                                                className="h-full bg-purple-500 rounded-full"
-                                            />
-                                        </div>
-                                    </div>
-                                ))}
-                                {Object.keys(data.top_locations).length === 0 && (
-                                    <div className="text-center py-10 text-slate-300 italic text-[10px] uppercase font-bold">No regional data</div>
-                                )}
                             </div>
                         </div>
 

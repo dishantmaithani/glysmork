@@ -4,7 +4,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { User, MessageSquare, Video, Phone, ArrowLeft } from 'lucide-react';
 import Header from '@/components/Header';
 import { fetchApi } from '@/lib/api';
-import LocationPicker from '@/components/LocationPicker';
 
 export default function DiscoveryPage() {
     const [discoveryResults, setDiscoveryResults] = useState<any[]>([]);
@@ -72,7 +71,6 @@ export default function DiscoveryPage() {
                         </h2>
                         <div className="mt-4 flex flex-wrap items-center gap-4">
                             {searchingIntent && <p className="text-slate-500 text-sm font-medium">Best matches for: &quot;{searchingIntent}&quot;</p>}
-                            <LocationPicker />
                         </div>
                         {notice && (
                             <p className="mt-3 text-sm font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2 inline-block">
