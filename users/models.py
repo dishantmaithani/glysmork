@@ -15,15 +15,8 @@ class Profile(models.Model):
     image = models.ImageField(default = 'default.jpg', upload_to = 'profile_pics')
     bio = models.TextField(max_length = 500, blank = True)
     gender = models.CharField(max_length = 1, choices = GENDER_CHOICES, default = 'O')
-    location = models.CharField(max_length = 100, blank = True) # Deprecated, keeping for fallback
-    
-    from django_countries.fields import CountryField
-    country = CountryField(blank=True)
-    state = models.CharField(max_length=100, blank=True)
+    # Location (country, state, city, GPS) was removed in Dec 2026: Glysmork no longer collects it.
     languages = models.JSONField(default=list, blank=True, help_text="Languages the user speaks, e.g. ['en', 'hi']")
-    latitude = models.FloatField(null=True, blank=True, help_text="GPS latitude for distance-based matching")
-    longitude = models.FloatField(null=True, blank=True, help_text="GPS longitude for distance-based matching")
-    geohash = models.CharField(max_length=12, blank=True, null=True, db_index=True, help_text="High-performance spatial index")
     
     # Verification & Identity
     is_verified = models.BooleanField(default=False, help_text="User has verified their identity (e.g. via Google)")

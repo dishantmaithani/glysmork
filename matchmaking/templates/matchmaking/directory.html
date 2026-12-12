@@ -110,7 +110,6 @@
             </select>
 
             <label>Location:</label>
-            <input type="text" name="location" placeholder="City..." value="{{ filters.location }}">
 
             <label>Max Price (💎):</label>
             <input type="number" name="max_price" value="{{ filters.max_price }}">
@@ -155,7 +154,7 @@
             </div>
             {% endif %}
 
-            <p>{{ profile.age }} yrs • {{ profile.state }}, {{ profile.country.name }}</p>
+            <p>{{ profile.age }} yrs</p>
             <div class="price">💎 {{ profile.call_price }}</div>
             <p><small>Total Cost: 💎 {{ profile.call_price|add:profile.call_price }} (est.)</small></p>
             <a href="{% url 'send_call_request' profile.user.username %}" class="btn-call">Request Call</a>

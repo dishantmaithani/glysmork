@@ -106,55 +106,6 @@
                 {{ p_form.age }}
             </div>
 
-            <div class="form-group">
-                <label>Country</label>
-                {{ p_form.country }}
-            </div>
-
-            <div class="form-group">
-                <label>State/Province</label>
-                {{ p_form.state }}
-            </div>
-
-            <script>
-                document.addEventListener('DOMContentLoaded', function () {
-                    const countrySelect = document.getElementById('id_country');
-                    const stateSelect = document.getElementById('id_state');
-                    const currentState = "{{ user.profile.state }}"; // Get saved state
-
-                    function fetchStates(countryCode) {
-                        stateSelect.innerHTML = '<option value="">Loading...</option>';
-
-                        fetch(`/ajax/get-states/?country=${countryCode}`)
-                            .then(response => response.json())
-                            .then(data => {
-                                stateSelect.innerHTML = '<option value="">---------</option>';
-                                data.states.forEach(state => {
-                                    const option = document.createElement('option');
-                                    option.value = state.name; // Saving name directly
-                                    option.textContent = state.name;
-                                    if (state.name === currentState) {
-                                        option.selected = true;
-                                    }
-                                    stateSelect.appendChild(option);
-                                });
-                            })
-                            .catch(error => {
-                                console.error('Error:', error);
-                                stateSelect.innerHTML = '<option value="">Error loading states</option>';
-                            });
-                    }
-
-                    countrySelect.addEventListener('change', function () {
-                        fetchStates(this.value);
-                    });
-
-                    // Initial load
-                    if (countrySelect.value) {
-                        fetchStates(countrySelect.value);
-                    }
-                });
-            </script>
 
             <div class="form-group">
                 <label>Call Price (💎)</label>

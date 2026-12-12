@@ -181,7 +181,6 @@ def create_test_users():
         profile.age = u_data["age"]
         profile.gender = u_data["gender"]
         profile.languages = u_data["languages"]
-        profile.country = u_data["country"]
         profile.current_intent = u_data["current_intent"]
         profile.connection_preferences = u_data["connection_preferences"]
         profile.is_profile_public = True
