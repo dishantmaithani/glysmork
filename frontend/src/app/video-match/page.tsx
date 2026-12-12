@@ -224,7 +224,7 @@ export default function VideoMatchPage() {
                 ref={remoteVideoRef}
                 autoPlay
                 playsInline
-                className={`absolute inset-0 w-full h-full object-cover transition-all duration-1000 ${phase === 'connected' ? 'opacity-100 scale-100' : 'opacity-0 scale-110'}`}
+                className={`absolute inset-0 w-full h-full object-contain bg-black transition-opacity duration-1000 ${phase === 'connected' ? 'opacity-100' : 'opacity-0'}`}
             />
 
             {/* Top Info Bar (Only when connected) */}
