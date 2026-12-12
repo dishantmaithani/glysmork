@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Mic, MicOff, PhoneOff, Video, VideoOff } from 'lucide-react';
+import { Mic, MicOff, PhoneOff, Video, VideoOff, Maximize2, Minimize2 } from 'lucide-react';
 import { useCall } from './CallProvider';
 
 export default function ActiveCallUI() {
@@ -22,6 +22,9 @@ export default function ActiveCallUI() {
     const audioRef = useRef<HTMLAudioElement>(null);
     const remoteVideoRef = useRef<HTMLVideoElement>(null);
     const localVideoRef = useRef<HTMLVideoElement>(null);
+    // Show the other person's whole picture by default. "Fill" crops it to fill the screen,
+    // which zoomed in a lot when a phone (tall video) called a PC (wide screen) or the reverse.
+    const [fill, setFill] = useState(false);
 
     useEffect(() => {
         if (remoteStream) {
@@ -63,8 +66,10 @@ export default function ActiveCallUI() {
             >
                 {!isVideo && <audio ref={audioRef} autoPlay />}
 
-                {/* Ambient background */}
-                <div className={`absolute inset-0 bg-gradient-to-br from-[#dcedec]/50 via-white/50 to-[#fadac0]/50 pointer-events-none z-10 ${isVideo ? 'opacity-40' : ''}`} />
+                {/* Ambient background (voice calls only: on video it washed the picture out) */}
+                {!isVideo && (
+                    <div className="absolute inset-0 bg-gradient-to-br from-[#dcedec]/50 via-white/50 to-[#fadac0]/50 pointer-events-none z-10" />
+                )}
 
                 {/* Video Streams Container */}
                 {isVideo && (
@@ -74,11 +79,13 @@ export default function ActiveCallUI() {
                             ref={remoteVideoRef} 
                             autoPlay 
                             playsInline 
-                            className="w-full h-full object-cover" 
+                            onClick={() => setFill(f => !f)}
+                            className={`w-full h-full ${fill ? 'object-cover' : 'object-contain'}`}
                         />
+
                         
                         {/* Local Video (Floating PiP) */}
-                        <div className="absolute top-8 right-8 w-32 h-44 bg-slate-900 border-4 border-white rounded-[24px] overflow-hidden shadow-[0_10px_40px_-10px_rgba(0,0,0,0.3)] z-20">
+                        <div className="absolute top-20 right-4 sm:top-8 sm:right-8 w-24 h-32 sm:w-32 sm:h-44 bg-slate-900 border-4 border-white rounded-[20px] sm:rounded-[24px] overflow-hidden shadow-[0_10px_40px_-10px_rgba(0,0,0,0.3)] z-20">
                             <video 
                                 ref={localVideoRef} 
                                 autoPlay 
@@ -88,6 +95,18 @@ export default function ActiveCallUI() {
                             />
                         </div>
                     </div>
+                )}
+
+                {/* Fit / fill switch (outside the video layer so it can be tapped) */}
+                {isVideo && callState === 'connected' && (
+                    <button
+                    onClick={() => setFill(f => !f)}
+                    aria-label={fill ? 'Show whole video' : 'Fill the screen'}
+                    className="absolute bottom-36 right-4 sm:right-8 z-40 flex items-center gap-1.5 bg-black/50 hover:bg-black/70 text-white text-xs font-medium px-3 py-2 rounded-full"
+                >
+                    {fill ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                    {fill ? 'Fit' : 'Fill'}
+                </button>
                 )}
 
                 <div className={`relative z-20 flex flex-col items-center flex-1 justify-center w-full max-w-md px-6 ${isVideo ? 'justify-end pb-32' : ''}`}>
