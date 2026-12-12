@@ -154,7 +154,7 @@ function LoginContent() {
 
     return (
         <GoogleOAuthProvider clientId={googleClientId}>
-            <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-[#f6f7f5] text-slate-900 selection:bg-cyan-500/30 font-sans">
+            <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-glysmork text-slate-900 selection:bg-teal-600/30 font-sans">
                 
                 {/* Ambient Background Glows */}
 

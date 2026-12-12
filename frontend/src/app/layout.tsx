@@ -51,6 +51,7 @@ import CallProvider from "@/components/CallProvider";
 import IncomingCallUI from "@/components/IncomingCallUI";
 import ActiveCallUI from "@/components/ActiveCallUI";
 import RouteChangeDispatcher from "@/components/RouteChangeDispatcher";
+import SiteFooter from "@/components/SiteFooter";
 
 export default function RootLayout({
   children,
@@ -77,11 +78,7 @@ export default function RootLayout({
                 <main className="flex-1 flex flex-col">
                   {children}
                 </main>
-                <footer className="w-full py-4 px-6 text-center text-xs font-medium bg-white border-t border-slate-200 flex flex-wrap justify-center gap-x-6 gap-y-1 mt-auto shrink-0 relative z-40">
-                  <a href="/privacy" className="text-slate-600 hover:text-black transition-colors whitespace-nowrap">Privacy Policy</a>
-                  <a href="/terms" className="text-slate-600 hover:text-black transition-colors whitespace-nowrap">Terms of Service</a>
-                  <span className="text-slate-400">© {new Date().getFullYear()} Glysmork</span>
-                </footer>
+                <SiteFooter />
               </div>
               <IncomingCallUI />
               <ActiveCallUI />

@@ -72,7 +72,7 @@ export default function PrivacyPolicy() {
 
                     <section>
                         <h2 className="text-xl font-semibold text-slate-900 mb-3">6. Your Rights</h2>
-                        <p>Depending on your jurisdiction (e.g., GDPR, CCPA), you may have the right to access, correct, or request the deletion of your personal data. Contact us at <span className="text-indigo-600 font-medium">privacy@glysmork.com</span> to exercise these rights.</p>
+                        <p>Depending on your jurisdiction (e.g., GDPR, CCPA), you may have the right to access, correct, or request the deletion of your personal data. Contact us at <span className="text-teal-700 font-medium">privacy@glysmork.com</span> to exercise these rights.</p>
                     </section>
 
                     <section>
@@ -82,9 +82,9 @@ export default function PrivacyPolicy() {
                 </div>
 
                 <div className="mt-16 pt-8 border-t border-slate-200 text-center">
-                    <Link href="/terms" className="text-indigo-600 hover:text-indigo-500 text-sm font-medium">Terms of Service</Link>
+                    <Link href="/terms" className="text-teal-700 hover:text-teal-700 text-sm font-medium">Terms of Service</Link>
                     <span className="text-slate-300 mx-3">•</span>
-                    <Link href="/wallet" className="text-indigo-600 hover:text-indigo-500 text-sm font-medium">Subscription Plans</Link>
+                    <Link href="/wallet" className="text-teal-700 hover:text-teal-700 text-sm font-medium">Subscription Plans</Link>
                     <span className="text-slate-300 mx-3">•</span>
                     <Link href="/" className="text-slate-500 hover:text-slate-700 text-sm font-medium">Back to Home</Link>
                 </div>

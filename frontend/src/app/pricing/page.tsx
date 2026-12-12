@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { fetchApi } from '@/lib/api';
-import { motion } from 'framer-motion';
 import Script from 'next/script';
 import { 
     Check, 
@@ -97,7 +96,7 @@ export default function PricingPage() {
                     email: localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')!).email : "",
                 },
                 theme: {
-                    color: "#06b6d4",
+                    color: "#0f766e",
                 },
             };
 
@@ -116,160 +115,132 @@ export default function PricingPage() {
     };
 
     const getIcon = (name: string) => {
-        if (name.toLowerCase().includes('weekly')) return <Clock className="w-6 h-6 text-cyan-400" />;
-        if (name.toLowerCase().includes('monthly')) return <Calendar className="w-6 h-6 text-amber-400" />;
-        return <Crown className="w-6 h-6 text-purple-400" />;
+        if (name.toLowerCase().includes('weekly')) return <Clock className="w-6 h-6" />;
+        if (name.toLowerCase().includes('monthly')) return <Calendar className="w-6 h-6" />;
+        return <Crown className="w-6 h-6" />;
     };
 
-    const getColor = (idx: number) => {
-        const colors = [
-            'from-cyan-500/20 to-blue-500/20',
-            'from-amber-500/20 to-orange-500/20',
-            'from-purple-500/20 to-pink-500/20'
+    // Each plan card gets one of three soft tiles from the palette
+    const getTile = (idx: number) => {
+        const tiles = [
+            'bg-mint-200 text-teal-800',
+            'bg-peach-200 text-coral-800',
+            'bg-amber-100 text-amber-800',
         ];
-        return colors[idx % colors.length];
-    };
-
-    const getBorder = (idx: number) => {
-        const borders = [
-            'border-cyan-500/30',
-            'border-amber-500/30',
-            'border-purple-500/30'
-        ];
-        return borders[idx % borders.length];
+        return tiles[idx % tiles.length];
     };
 
     return (
-        <div className="min-h-screen bg-[#0a0f18] text-white selection:bg-cyan-500/30 font-sans overflow-x-hidden">
+        <div className="min-h-screen bg-glysmork text-slate-900 selection:bg-teal-600/20 font-sans overflow-x-hidden">
             <Script src="https://checkout.razorpay.com/v1/checkout.js" />
-            
-            {/* Fluid Background Elements */}
 
             {/* Navigation */}
-            <nav className="relative z-50 flex items-center justify-between px-6 py-6 max-w-7xl mx-auto">
-                <button 
+            <nav className="relative z-50 flex items-center justify-between px-4 sm:px-6 h-16 max-w-6xl mx-auto">
+                <button
                     onClick={() => router.back()}
-                    className="flex items-center gap-2 text-slate-400 hover:text-white transition-colors group"
+                    className="flex items-center gap-1 text-slate-600 hover:text-slate-900 transition-colors group w-24"
                 >
-                    <ChevronLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
-                    <span className="text-sm font-medium">Dashboard</span>
+                    <ChevronLeft className="w-5 h-5 group-hover:-translate-x-0.5 transition-transform" />
+                    <span className="text-sm font-medium">Back</span>
                 </button>
-                <div className="scale-90 opacity-80">
-                    <Logo />
-                </div>
+                <Logo />
                 <div className="w-24" /> {/* Spacer */}
             </nav>
 
-            <main className="relative z-10 max-w-7xl mx-auto px-6 py-12 flex flex-col items-center">
+            <main className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 flex flex-col items-center">
                 {/* Header */}
-                <motion.div 
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="text-center space-y-4 mb-16"
-                >
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-[10px] font-bold uppercase tracking-widest mb-2">
-                        <Sparkles className="w-3 h-3" />
-                        Premium Experience
+                <div className="text-center mb-12 rise">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-mint-300 text-teal-800 text-xs font-medium mb-5">
+                        <Sparkles className="w-3.5 h-3.5" />
+                        Glysmork Pro
                     </div>
-                    <h1 className="text-3xl md:text-6xl font-bold tracking-tight bg-gradient-to-b from-white to-slate-400 bg-clip-text text-transparent">
-                        Unlock Your Full Potential
+                    <h1 className="text-4xl sm:text-5xl font-semibold tracking-tight">
+                        Meet more of the <span className="marker-peach text-teal-900">right people</span>
                     </h1>
-                    <p className="max-w-xl mx-auto text-slate-400 text-lg leading-relaxed">
-                        Join our premium network to access deep AI insights, unlimited matching, and prioritized discovery.
+                    <p className="max-w-xl mx-auto text-slate-600 text-lg leading-relaxed mt-4">
+                        Everyone gets 50 Smart Searches a day and unlimited Roulette matches. A plan raises your Profile matches from 4 to 100 a day.
                     </p>
-                </motion.div>
+                </div>
 
                 {/* Plans Grid */}
                 {isFetching ? (
                     <div className="flex justify-center items-center h-64">
-                        <div className="w-8 h-8 border-4 border-cyan-500 border-t-transparent rounded-full animate-spin"></div>
+                        <div className="w-8 h-8 border-2 border-sand-300 border-t-teal-700 rounded-full animate-spin" aria-label="Loading plans"></div>
+                    </div>
+                ) : plans.length === 0 ? (
+                    <div className="bg-white border border-dashed border-sand-300 rounded-3xl px-6 py-12 text-center max-w-md w-full">
+                        <h2 className="font-semibold text-lg">Plans aren&apos;t available right now</h2>
+                        <p className="text-sm text-slate-600 mt-1">Try again in a little while.</p>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 w-full max-w-7xl">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 w-full">
                         {plans.map((plan, idx) => (
-                            <motion.div
+                            <div
                                 key={plan.id}
-                                initial={{ opacity: 0, y: 30 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: Math.min(idx, 5) * 0.03, duration: 0.2 }}
-                                className={`relative group bg-slate-900/40 border ${getBorder(idx)} rounded-[32px] p-6 md:p-10 flex flex-col h-full shadow-2xl overflow-hidden`}
+                                className={`lift fade-up relative bg-white border rounded-3xl p-6 md:p-8 flex flex-col h-full ${idx === 1 ? 'border-coral-700 shadow-[0_18px_40px_-24px_rgba(204,75,36,0.5)]' : 'border-sand-200'}`}
                             >
                                 {idx === 1 && (
-                                    <div className="absolute top-0 right-0 pt-6 pr-6">
-                                        <div className="bg-amber-500 text-black text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-tighter">
-                                            Most Popular
-                                        </div>
+                                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-coral-700 text-white text-[11px] font-semibold px-3 py-1 rounded-full whitespace-nowrap">
+                                        Recommended
                                     </div>
                                 )}
 
-                                {/* Background Glow */}
-                                <div className={`absolute -top-24 -left-24 w-64 h-64 bg-gradient-to-br ${getColor(idx)} blur-[80px] opacity-20 group-hover:opacity-40 transition-opacity`} />
-
-                                <div className="relative space-y-6 flex-grow">
-                                    <div className="p-3 bg-white/5 rounded-2xl w-fit border border-white/10">
+                                <div className="space-y-5 flex-grow">
+                                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${getTile(idx)}`}>
                                         {getIcon(plan.name)}
                                     </div>
-                                    
+
                                     <div>
-                                        <h3 className="text-2xl font-bold text-white">{plan.name}</h3>
+                                        <h3 className="text-xl font-semibold">{plan.name}</h3>
                                         <div className="flex items-baseline gap-2 mt-2">
-                                            <span className="text-4xl font-bold tracking-tight">₹{plan.price}</span>
-                                            <span className="text-slate-500 text-sm font-medium">/ {plan.duration_days} days</span>
+                                            <span className="text-4xl font-semibold tracking-tight">₹{plan.price}</span>
+                                            <span className="text-slate-500 text-sm">/ {plan.duration_days} days</span>
                                         </div>
                                     </div>
 
-                                    <div className="h-px bg-white/5 w-full" />
+                                    <div className="h-px bg-sand-200 w-full" />
 
-                                    <ul className="space-y-4">
+                                    <ul className="space-y-3">
                                         {plan.features.map((feature, i) => (
-                                            <li key={i} className="flex items-center gap-3 text-sm text-slate-300">
-                                                <div className="shrink-0 w-5 h-5 rounded-full bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
-                                                    <Check className="w-3 h-3 text-cyan-400" />
-                                                </div>
+                                            <li key={i} className="flex items-start gap-3 text-sm text-slate-700">
+                                                <span className="shrink-0 w-5 h-5 mt-0.5 rounded-full bg-mint-200 flex items-center justify-center">
+                                                    <Check className="w-3 h-3 text-teal-800" />
+                                                </span>
                                                 {feature}
                                             </li>
                                         ))}
                                     </ul>
                                 </div>
 
-                                <div className="mt-10 relative">
+                                <div className="mt-8">
                                     <button
                                         onClick={() => handleSubscribe(plan)}
                                         disabled={isLoading !== null}
-                                        className={`w-full py-4 rounded-2xl font-bold text-sm tracking-wide transition-all ${
-                                            idx === 1 
-                                            ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-black hover:scale-[1.02] hover:shadow-[0_10px_30px_-5px_rgba(245,158,11,0.3)]' 
-                                            : 'bg-white text-black hover:scale-[1.02] hover:shadow-[0_10px_30px_-5px_rgba(255,255,255,0.1)]'
-                                        } disabled:opacity-50 disabled:scale-100 disabled:cursor-not-allowed`}
+                                        className={`w-full py-3.5 rounded-2xl font-semibold text-sm transition-colors ${
+                                            idx === 1
+                                            ? 'bg-coral-700 text-white hover:bg-coral-800'
+                                            : 'bg-teal-900 text-white hover:bg-teal-800'
+                                        } disabled:opacity-50 disabled:cursor-not-allowed`}
                                     >
-                                        {isLoading === plan.id ? 'Connecting...' : 'Get Started'}
+                                        {isLoading === plan.id ? 'Connecting…' : 'Choose plan'}
                                     </button>
                                 </div>
-                            </motion.div>
+                            </div>
                         ))}
                     </div>
                 )}
 
                 {/* Trust Badges */}
-                <motion.div 
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 0.2 }}
-                    className="mt-16 flex flex-wrap justify-center gap-8 text-slate-500"
-                >
-                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest">
-                        <ShieldCheck className="w-4 h-4" />
-                        Secure Payment
+                <div className="mt-12 flex flex-wrap justify-center gap-x-8 gap-y-3 text-slate-600 text-sm">
+                    <div className="flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-teal-700" />
+                        Secure payment by Razorpay
                     </div>
-                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest">
-                        <Zap className="w-4 h-4" />
-                        Instant Activation
+                    <div className="flex items-center gap-2">
+                        <Zap className="w-4 h-4 text-teal-700" />
+                        Starts right after payment
                     </div>
-                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest">
-                        <Calendar className="w-4 h-4" />
-                        Automated Tracking
-                    </div>
-                </motion.div>
+                </div>
             </main>
         </div>
     );

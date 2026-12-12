@@ -348,7 +348,7 @@ export default function ChatRoom() {
     };
 
     return (
-        <div className="fixed inset-0 flex flex-col bg-slate-50 text-slate-900 font-sans overflow-hidden z-[50]">
+        <div className="fixed inset-0 flex flex-col bg-cream text-slate-900 font-sans overflow-hidden z-[50] selection:bg-teal-600/20">
 
             {/* Toast Notification */}
             <AnimatePresence>
@@ -357,7 +357,7 @@ export default function ChatRoom() {
                         initial={{ y: -50, opacity: 0 }}
                         animate={{ y: 0, opacity: 1 }}
                         exit={{ y: -50, opacity: 0 }}
-                        className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] px-6 py-3 bg-emerald-500 text-white font-semibold text-sm shadow-lg rounded-2xl"
+                        className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] px-6 py-3 bg-teal-800 text-white font-semibold text-sm shadow-lg rounded-2xl"
                     >
                         {showToast}
                     </motion.div>
@@ -376,22 +376,22 @@ export default function ChatRoom() {
                         <motion.div
                             initial={{ scale: 0.9, y: 30 }}
                             animate={{ scale: 1, y: 0 }}
-                            className="bg-white border border-sky-200 rounded-2xl p-8 max-w-lg shadow-2xl flex flex-col items-center text-center"
+                            className="bg-white border border-amber-300 rounded-2xl p-6 sm:p-8 max-w-lg shadow-2xl flex flex-col items-center text-center"
                         >
-                            <AlertTriangle className="w-12 h-12 text-sky-500 mb-4" />
+                            <AlertTriangle className="w-12 h-12 text-amber-600 mb-4" />
                             <h2 className="text-xl font-bold text-slate-900 mb-2">AI Safety Warning</h2>
-                            <p className="text-slate-600 mb-6 text-sm border-l-4 border-sky-400 pl-4 text-left">
+                            <p className="text-slate-700 mb-6 text-sm border-l-4 border-amber-500 pl-4 text-left">
                                 Suspicious behavior detected from <strong>{alert.username}</strong>.
-                                <br /><em className="text-sky-500">Reason: {alert.reason}</em>
+                                <br /><em className="text-amber-800">Reason: {alert.reason}</em>
                             </p>
                             <div className="w-full mb-6 overflow-hidden rounded-xl border border-slate-200">
                                 <img src={alert.image_url} alt="AI Perception" className="w-full h-auto object-cover" />
                             </div>
                             <button
                                 onClick={() => setAlert(null)}
-                                className="w-full py-3 bg-sky-500 hover:bg-sky-600 text-white font-semibold transition-colors rounded-xl"
+                                className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold transition-colors rounded-xl"
                             >
-                                Acknowledge & Proceed with Caution
+                                OK, I&apos;ll be careful
                             </button>
                         </motion.div>
                     </motion.div>
@@ -417,7 +417,7 @@ export default function ChatRoom() {
                     </button>
 
                     {/* Avatar */}
-                    <div className="w-9 h-9 rounded-full bg-violet-100 border-2 border-violet-200 flex items-center justify-center text-violet-600 font-bold text-base shrink-0">
+                    <div className="w-9 h-9 rounded-full bg-mint-100 border-2 border-mint-300 flex items-center justify-center text-teal-700 font-bold text-base shrink-0">
                         {partnerUsername?.[0]?.toUpperCase() ?? '?'}
                     </div>
 
@@ -444,7 +444,7 @@ export default function ChatRoom() {
                                     ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
                                     : friendStatus === 'pending'
                                         ? 'bg-blue-50 border-blue-200 text-blue-500 opacity-70'
-                                        : 'bg-white border-slate-200 hover:border-violet-300 hover:bg-violet-50 text-slate-600 hover:text-violet-600'
+                                        : 'bg-white border-slate-200 hover:border-mint-300 hover:bg-mint-50 text-slate-600 hover:text-teal-700'
                             }`}
                         >
                             {friendStatus === 'accepted' ? <Check className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
@@ -456,7 +456,7 @@ export default function ChatRoom() {
                         <>
                             <button
                                 onClick={() => { if (partnerUsername) startCall(partnerUsername, 'video', roomId || undefined); }}
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all text-xs font-semibold bg-violet-50 hover:bg-violet-100 text-violet-600 border border-violet-200"
+                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all text-xs font-semibold bg-mint-50 hover:bg-mint-100 text-teal-700 border border-mint-300"
                                 title="Video Call"
                             >
                                 <Video className="w-4 h-4" />
@@ -490,7 +490,7 @@ export default function ChatRoom() {
 
                     <button
                         onClick={() => setShowExitModal(true)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-sky-500 border border-sky-200"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all text-xs font-semibold bg-mint-50 hover:bg-mint-100 text-teal-700 border border-mint-300"
                         title="Leave Chat"
                     >
                         <LogOut className="w-4 h-4" />
@@ -513,8 +513,8 @@ export default function ChatRoom() {
                             animate={{ scale: 1, y: 0 }}
                             className="bg-white rounded-2xl p-8 max-w-sm w-full shadow-2xl text-center"
                         >
-                            <div className="w-14 h-14 bg-sky-50 rounded-full flex items-center justify-center mx-auto mb-5 border border-sky-100">
-                                <LogOut className="w-7 h-7 text-sky-500" />
+                            <div className="w-14 h-14 bg-mint-50 rounded-full flex items-center justify-center mx-auto mb-5 border border-mint-200">
+                                <LogOut className="w-7 h-7 text-teal-700" />
                             </div>
                             <h3 className="text-xl font-bold text-slate-900 mb-2">Leave the chat?</h3>
                             <p className="text-slate-500 text-sm mb-7 leading-relaxed">
@@ -523,7 +523,7 @@ export default function ChatRoom() {
                             <div className="flex flex-col gap-3">
                                 <button
                                     onClick={performExit}
-                                    className="w-full py-3 bg-sky-500 hover:bg-sky-600 text-white font-semibold rounded-xl transition-colors text-sm"
+                                    className="w-full py-3 bg-teal-700 hover:bg-teal-800 text-white font-semibold rounded-xl transition-colors text-sm"
                                 >
                                     End Session
                                 </button>
@@ -553,14 +553,14 @@ export default function ChatRoom() {
                     <motion.div
                         initial={{ opacity: 0, scale: 0.97 }}
                         animate={{ opacity: 1, scale: 1 }}
-                        className="mx-auto max-w-2xl p-4 bg-white border border-violet-100 rounded-2xl shadow-sm mb-4"
+                        className="mx-auto max-w-2xl p-4 bg-white border border-mint-200 rounded-2xl shadow-sm mb-4"
                     >
                         <div className="flex items-start gap-3">
-                            <div className="p-2 bg-violet-50 rounded-xl border border-violet-100 shrink-0">
-                                <Activity className="w-4 h-4 text-violet-500" />
+                            <div className="p-2 bg-mint-50 rounded-xl border border-mint-200 shrink-0">
+                                <Activity className="w-4 h-4 text-teal-700" />
                             </div>
                             <div>
-                                <h3 className="text-[10px] font-bold uppercase tracking-widest text-violet-400 mb-1">Neural Connection Insights</h3>
+                                <h3 className="text-[10px] font-bold uppercase tracking-widest text-teal-600 mb-1">Neural Connection Insights</h3>
                                 <p className="text-sm text-slate-700 leading-relaxed">{matchReason}</p>
                             </div>
                         </div>
@@ -574,7 +574,7 @@ export default function ChatRoom() {
 
                         if (msg.is_call_log) {
                             const Icon = msg.call_mode === 'video' ? Video : Phone;
-                            const statusColor = msg.call_status === 'ended' ? 'text-slate-600' : 'text-sky-500';
+                            const statusColor = msg.call_status === 'ended' ? 'text-slate-600' : 'text-teal-700';
                             const durationDisp = msg.call_duration ? `${Math.floor(msg.call_duration/60)}:${(msg.call_duration%60).toString().padStart(2, '0')}` : '';
 
                             return (
@@ -601,19 +601,19 @@ export default function ChatRoom() {
                             >
                                 <div className={`max-w-[80%] md:max-w-[65%] lg:max-w-[55%]`}>
                                     {!isMe && (
-                                        <p className="text-[11px] font-semibold text-violet-500 mb-1 ml-1">
+                                        <p className="text-[11px] font-semibold text-teal-700 mb-1 ml-1">
                                             {msg.sender}
                                         </p>
                                     )}
                                     <div className={`relative px-5 py-3 shadow-sm text-[15px] leading-relaxed ${
                                         msg.deletedForEveryone
-                                            ? 'bg-slate-100 text-slate-500 italic rounded-[24px]'
+                                            ? 'bg-sand-100 text-slate-500 italic rounded-[24px]'
                                             : isMe
-                                                ? 'bg-slate-900 text-white rounded-[24px] rounded-br-sm shadow-[0_5px_15px_-5px_rgba(15,23,42,0.1)]'
-                                                : 'bg-white text-slate-800 border border-slate-200/60 rounded-[24px] rounded-bl-sm'
+                                                ? 'bg-teal-700 text-white rounded-[24px] rounded-br-sm'
+                                                : 'bg-white text-slate-800 border border-sand-200 rounded-[24px] rounded-bl-sm'
                                     }`}>
                                         <p className="whitespace-pre-wrap">{msg.text}</p>
-                                        <p className={`text-[11px] mt-1.5 font-medium ${isMe ? 'text-slate-300 text-right' : 'text-slate-400'}`}>
+                                        <p className={`text-[11px] mt-1.5 font-medium ${isMe ? 'text-teal-50 text-right' : 'text-slate-500'}`}>
                                             {formatMsgTime(msg.timestamp)}
                                         </p>
                                     </div>
@@ -626,20 +626,20 @@ export default function ChatRoom() {
             </main>
 
             {/* Input Footer */}
-            <footer className="bg-white/90 border-t border-slate-200/60 p-4 shrink-0 z-20">
-                <div className="flex items-end gap-3 bg-[#f6f7f5] rounded-[24px] px-4 py-2 border border-slate-200 focus-within:border-slate-400 focus-within:shadow-sm transition-all shadow-inner">
+            <footer className="bg-white border-t border-sand-200 p-3 sm:p-4 shrink-0 z-20">
+                <div className="flex items-end gap-2 bg-sand-100 rounded-[24px] pl-4 pr-2 py-1.5 border border-sand-200 focus-within:border-teal-600 focus-within:bg-white transition-colors">
                     <input
                         type="text"
                         value={inputText}
                         onChange={(e) => setInputText(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && handleSend()}
                         placeholder="Type a message..."
-                        className="flex-1 bg-transparent py-2 px-2 text-[15px] font-medium text-slate-800 focus:outline-none placeholder-slate-400 text-sm"
+                        aria-label="Type a message" className="flex-1 bg-transparent py-2 px-2 text-[15px] text-slate-900 focus:outline-none placeholder-slate-500"
                     />
                     <button
                         onClick={handleSend}
                         disabled={!inputText.trim()}
-                        className="p-3 mb-0.5 rounded-full bg-slate-900 border-2 border-slate-900 shadow-md hover:-translate-y-0.5 disabled:opacity-40 disabled:bg-slate-300 disabled:border-slate-300 transition-all flex items-center justify-center text-white"
+                        aria-label="Send" className="p-3 mb-0.5 rounded-full bg-coral-700 hover:bg-coral-800 disabled:opacity-40 disabled:bg-slate-300 transition-colors flex items-center justify-center text-white"
                     >
                         <Send className="w-4 h-4" />
                     </button>

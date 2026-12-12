@@ -193,7 +193,7 @@ export default function SignUp() {
 
     return (
         <GoogleOAuthProvider clientId={googleClientId}>
-            <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-[#f6f7f5] text-slate-900 p-4 font-sans">
+            <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-glysmork text-slate-900 p-4 font-sans">
                 
                 {/* Ambient Background Glows */}
 

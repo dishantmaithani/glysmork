@@ -2,8 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
-import { CheckCircle, Sparkles, Rocket } from 'lucide-react';
+import { CheckCircle, Rocket } from 'lucide-react';
 import Logo from '@/components/Logo';
 
 export default function PricingSuccess() {
@@ -19,52 +18,39 @@ export default function PricingSuccess() {
     }, [router]);
 
     return (
-        <div className="min-h-screen bg-[#0a0f18] text-white flex flex-col items-center justify-center p-6 text-center font-sans overflow-hidden">
-            
-            <motion.div
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 0.5, ease: "easeOut" }}
-                className="relative z-10 space-y-8 max-w-md w-full"
-            >
-                <div className="flex justify-center mb-8">
+        <div className="min-h-screen bg-glysmork text-slate-900 flex flex-col items-center justify-center p-6 text-center font-sans">
+            <div className="rise space-y-6 max-w-md w-full">
+                <div className="flex justify-center">
                     <Logo />
                 </div>
 
-                <div className="bg-slate-900/40 border border-cyan-500/30 rounded-[32px] p-10 shadow-2xl relative overflow-hidden">
-                    <div className="absolute top-0 right-0 p-4">
-                        <Sparkles className="w-5 h-5 text-amber-400 opacity-50" />
-                    </div>
-                    
-                    <div className="inline-flex items-center justify-center w-20 h-20 bg-cyan-500/10 rounded-full border border-cyan-500/20 mb-6">
-                        <CheckCircle className="w-10 h-10 text-cyan-400" />
+                <div className="bg-white border border-sand-200 rounded-3xl p-8 sm:p-10 shadow-[0_18px_40px_-26px_rgba(19,78,74,0.5)]">
+                    <div className="inline-flex items-center justify-center w-16 h-16 bg-mint-200 rounded-full mb-5">
+                        <CheckCircle className="w-8 h-8 text-teal-800" />
                     </div>
 
-                    <h1 className="text-3xl font-bold tracking-tight mb-2">Payment Successful!</h1>
-                    <p className="text-slate-400 font-medium">
-                        Welcome to the Inner Circle. Your account has been upgraded to Premium.
+                    <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight mb-2">Payment received</h1>
+                    <p className="text-slate-600">
+                        Your plan is on. Thanks for supporting Glysmork.
                     </p>
 
-                    <div className="mt-10 py-4 bg-white/5 rounded-2xl border border-white/5 space-y-1">
-                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Initial Activation</p>
-                        <div className="flex items-center justify-center gap-2 text-cyan-400">
-                            <Rocket className="w-4 h-4" />
-                            <span className="text-sm font-bold">Pro Features Enabled</span>
-                        </div>
+                    <div className="mt-8 py-3 bg-mint-100 rounded-2xl flex items-center justify-center gap-2 text-teal-800">
+                        <Rocket className="w-4 h-4" />
+                        <span className="text-sm font-semibold">Pro features are now active</span>
                     </div>
 
-                    <p className="mt-10 text-xs text-slate-500 font-medium">
-                        Redirecting you to the dashboard in a few seconds...
+                    <p className="mt-8 text-xs text-slate-500">
+                        Taking you back to search in a few seconds…
                     </p>
                 </div>
 
-                <button 
+                <button
                     onClick={() => router.push('/dashboard')}
-                    className="text-sm text-cyan-500 font-semibold hover:text-cyan-400 transition-colors"
+                    className="text-sm text-teal-700 font-semibold hover:text-teal-800 transition-colors"
                 >
                     Go back now
                 </button>
-            </motion.div>
+            </div>
         </div>
     );
 }

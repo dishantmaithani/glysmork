@@ -6,6 +6,7 @@ import { Zap, Shuffle, ArrowUpRight, User, LogOut, AlertTriangle, MessageSquare,
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import Header from '@/components/Header';
+import AnimatedPlaceholder from '@/components/AnimatedPlaceholder';
 import { useNotification } from '@/components/NotificationProvider';
 import { useCall } from '@/components/CallProvider';
 
@@ -41,8 +42,8 @@ function QuotaRow({ label, item, barClass, compact }: { label: string; item: Quo
                     {unlimited ? 'Unlimited' : `${item.remaining} / ${item.limit}${compact ? ' left' : ''}`}
                 </span>
             </div>
-            <div className={`w-full rounded-full ${compact ? 'bg-slate-100 h-1' : 'bg-slate-200 h-1.5'}`}>
-                <div className={`${barClass} rounded-full transition-all duration-500 ${compact ? 'h-1' : 'h-1.5'}`} style={{ width: `${pct}%` }} />
+            <div className={`w-full rounded-full ${compact ? 'bg-sand-100 h-2' : 'bg-slate-200 h-1.5'}`}>
+                <div className={`${barClass} rounded-full transition-all duration-500 ${compact ? 'h-2' : 'h-1.5'}`} style={{ width: `${pct}%` }} />
             </div>
         </div>
     );
@@ -53,12 +54,31 @@ function QuotaBars({ profile, compact = false }: { profile: any; compact?: boole
     if (!q) return null;
     return (
         <>
-            <QuotaRow label="Smart Searches" item={q.ai} barClass="bg-sky-500" compact={compact} />
-            <QuotaRow label="Profile Matches" item={q.standard} barClass="bg-violet-500" compact={compact} />
-            <QuotaRow label="Roulette Matches" item={q.roulette} barClass="bg-green-500" compact={compact} />
+            <QuotaRow label="Smart searches" item={q.ai} barClass="bg-gradient-to-r from-teal-400 to-teal-600" compact={compact} />
+            <QuotaRow label="Profile matches" item={q.standard} barClass="bg-gradient-to-r from-peach-400 to-coral-500" compact={compact} />
+            <QuotaRow label="Roulette matches" item={q.roulette} barClass="bg-gradient-to-r from-amber-300 to-amber-400" compact={compact} />
         </>
     );
 }
+
+const SEARCH_EXAMPLES = [
+    'a Python developer who loves chess',
+    'a co-founder for a fintech idea',
+    'someone to practise English with',
+    'a designer to build an app with',
+    'a running buddy for weekends',
+];
+
+const QUICK_IDEAS = [
+    { emoji: '🚀', label: 'Co-founder', query: 'A co-founder for my startup idea' },
+    { emoji: '🎨', label: 'Designer', query: 'A designer to build an app with' },
+    { emoji: '💻', label: 'Developer', query: 'A developer to build a side project with' },
+    { emoji: '📚', label: 'Study buddy', query: 'A study buddy to prepare for exams together' },
+    { emoji: '🗣️', label: 'Language partner', query: 'Someone to practise English with' },
+    { emoji: '🏃', label: 'Fitness partner', query: 'A running or gym partner' },
+    { emoji: '🎮', label: 'Gaming', query: 'Someone to play online games with' },
+    { emoji: '🎵', label: 'Music', query: 'A musician to jam or make music with' },
+];
 
 export default function Dashboard() {
     const [isMatching, setIsMatching] = useState(false);
@@ -79,9 +99,6 @@ export default function Dashboard() {
     const { startCall, endCall, callState } = useCall();
     const [onlineCount, setOnlineCount] = useState<number>(0);
     const [totalUsers, setTotalUsers] = useState<number>(0);
-    const [friendRequested, setFriendRequested] = useState<Set<string>>(new Set());
-    const [chatNotifs, setChatNotifs] = useState<{ id: number; sender: string; message: string; room_name: string; isFriend?: boolean; isPending?: boolean; isReceivedRequest?: boolean }[]>([]);
-    const shownNotifsRef = useRef<Set<number>>(new Set());
 
     // Matchmaking Filters & Modes
     const [isOffline, setIsOffline] = useState(false);
@@ -92,6 +109,7 @@ export default function Dashboard() {
 
     const isInitialMountIntent = useRef(true);
     const matchLockRef = useRef(false);
+    const searchInputRef = useRef<HTMLInputElement>(null);
     const lastClickTimeRef = useRef(0);
 
     // Re-read the profile (incl. server-computed search quota). Called on load, after every
@@ -189,58 +207,12 @@ export default function Dashboard() {
         fetchOnline();
         const onlineInterval = setInterval(fetchOnline, 30000);
 
-        const fetchNotifs = async () => {
-            const u = getUsername();
-            if (!u) return;
-            try {
-                const data = await fetchApi(`/matchmaking/notifications/`);
-                if (data.notifications?.length > 0) {
-                    const shownIds = JSON.parse(sessionStorage.getItem('shownDashboardNotifs') || '[]');
-                    const unshown = data.notifications.filter((n: any) => !shownIds.includes(n.id));
-
-                    if (unshown.length > 0) {
-                            const now = new Date().getTime();
-                            const freshNotifs = unshown.filter((n: any) => {
-                                const createdAt = new Date(n.created_at).getTime();
-                                return (now - createdAt) < 60000; // Only show toast if < 60s old
-                            });
-
-                            if (freshNotifs.length > 0) {
-                                // Friends list only when there's something to label
-                                // (before: fetched on every poll, even with nothing new)
-                                const friendData = await fetchApi(`/matchmaking/friends/`).catch(() => ({ friends: [], sent: [], received: [] }));
-                                // Annotate fresh notifs with friendship status
-                                const annotated = freshNotifs.map((n: any) => {
-                                    const isFriend = friendData.friends?.some((f: any) => (f.username === n.sender || f === n.sender));
-                                    const isPending = friendData.sent?.some((f: any) => (f.username === n.sender || f === n.sender));
-                                    const isReceivedRequest = friendData.received?.some((f: any) => (f.username === n.sender || f === n.sender));
-                                    return { ...n, isFriend, isPending, isReceivedRequest };
-                                });
-
-                                setChatNotifs(prev => [...prev, ...annotated]);
-                                setTimeout(() => {
-                                    setChatNotifs(prev => prev.filter(n => !annotated.find((nn: any) => nn.id === n.id)));
-                                }, 8000);
-                            }
-
-                            // Mark all as shown so they don't pop up again even if stale
-                            const newShownIds = [...shownIds, ...unshown.map((n: any) => n.id)];
-                            sessionStorage.setItem('shownDashboardNotifs', JSON.stringify(newShownIds));
-                        }
-                    }
-            } catch (err: any) {
-                console.error("Notification fetch failed", err);
-            }
-        };
-        fetchNotifs();
-        // every 15 s (was 5 s); new messages also arrive instantly over the live socket
-        const notifInterval = setInterval(fetchNotifs, 15000);
-
-
+        // New-message pop-ups are shown by the site-wide notification system (the same
+        // one every page uses). The dashboard used to fetch notifications itself every
+        // 15 s and draw a second pop-up on top of that one.
 
         return () => {
             clearInterval(onlineInterval);
-            clearInterval(notifInterval);
 
         };
     }, []);
@@ -504,7 +476,7 @@ export default function Dashboard() {
 
 
     return (
-        <main className="min-h-screen relative bg-[#f6f7f5] text-slate-900 selection:bg-sky-500/20 font-sans">
+        <main className="min-h-screen relative bg-glysmork text-slate-900 selection:bg-teal-600/20 font-sans">
 
             {/* Offline Fallback Prompt */}
             <AnimatePresence>
@@ -521,7 +493,7 @@ export default function Dashboard() {
                             exit={{ scale: 0.95, opacity: 0 }}
                             className="bg-white rounded-3xl p-8 max-w-sm w-full shadow-2xl relative overflow-hidden"
                         >
-                            <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-sky-400 to-indigo-500" />
+                            <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-teal-500 to-teal-600" />
                             <h3 className="text-xl font-bold text-slate-900 mb-2">Nobody's Online</h3>
                             <p className="text-sm text-slate-500 mb-6 leading-relaxed">
                                 There are no potential matches online right now. Would you like to activate <span className="font-semibold text-slate-700">Offline Search</span> so we can notify you later when someone is found?
@@ -567,69 +539,6 @@ export default function Dashboard() {
                 )}
             </AnimatePresence>
 
-            {/* Chat Notification Toasts */}
-            <div className="fixed top-28 right-4 sm:right-6 z-[60] flex flex-col gap-3 max-w-[calc(100vw-2rem)] w-80">
-                <AnimatePresence>
-                    {chatNotifs.map((notif) => (
-                        <motion.div
-                            key={notif.id}
-                            initial={{ x: 120, opacity: 0 }}
-                            animate={{ x: 0, opacity: 1 }}
-                            exit={{ x: 120, opacity: 0 }}
-                            transition={{ type: 'spring', damping: 20 }}
-                            className="bg-white border border-slate-200/50 rounded-2xl px-4 py-4 shadow-lg"
-                        >
-                            <div className="flex items-center gap-3 mb-3">
-                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-sky-400 to-sky-500 flex items-center justify-center font-bold text-white text-sm flex-shrink-0">
-                                    {notif.sender.charAt(0).toUpperCase()}
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-slate-900 text-sm font-semibold truncate">{notif.sender}</p>
-                                    <p className="text-slate-800 text-xs">wants to connect with you</p>
-                                </div>
-                            </div>
-                            <div className="flex gap-2">
-                                <Link
-                                    href={`/messages/${notif.sender}`}
-                                    className="flex-1 py-2 flex items-center justify-center gap-2 bg-slate-900 text-white font-semibold text-xs rounded-full hover:bg-slate-800 transition-colors"
-                                >
-                                    <MessageSquare className="w-3.5 h-3.5" /> Reply
-                                </Link>
-                                {!notif.isFriend && !notif.isPending && (
-                                    <button
-                                        onClick={async () => {
-                                            try {
-                                                await fetchApi('/matchmaking/friends/', {
-                                                    method: 'POST',
-                                                    body: JSON.stringify({
-                                                        username: getUsername(),
-                                                        target_username: notif.sender,
-                                                        action: notif.isReceivedRequest ? 'accept' : 'request',
-                                                    }),
-                                                });
-                                                await fetchApi('/matchmaking/notifications/', {
-                                                    method: 'POST',
-                                                    headers: { 'Content-Type': 'application/json' },
-                                                    body: JSON.stringify({ ids: [notif.id] }),
-                                                });
-                                                setChatNotifs(prev => prev.filter(n => n.id !== notif.id));
-                                            } catch { }
-                                        }}
-                                        className={`flex-1 py-2 flex items-center justify-center gap-2 font-semibold text-xs rounded-full transition-colors ${
-                                            notif.isReceivedRequest 
-                                            ? 'bg-green-100 border-green-200 text-green-700 hover:bg-green-200 border' 
-                                            : 'bg-white/50 border-slate-200/50 text-slate-800 hover:bg-white/60 border'
-                                        }`}
-                                    >
-                                        <Zap className="w-3.5 h-3.5" /> {notif.isReceivedRequest ? 'Accept' : 'Add Friend'}
-                                    </button>
-                                )}
-                            </div>
-                        </motion.div>
-                    ))}
-                </AnimatePresence>
-            </div>
-
             {/* Scanning Network Overlay */}
             {searchingIntent && (
                 <motion.div
@@ -647,8 +556,8 @@ export default function Dashboard() {
                                 style={{ width: 80, height: 80 }}
                             />
                         ))}
-                        <div className="w-20 h-20 rounded-full border-2 border-t-sky-400 border-r-sky-300 border-b-sky-400 border-l-transparent animate-spin" />
-                        <Zap className="absolute w-6 h-6 text-sky-400 animate-pulse" />
+                        <div className="w-20 h-20 rounded-full border-2 border-t-teal-500 border-r-mint-300 border-b-teal-500 border-l-transparent animate-spin" />
+                        <Zap className="absolute w-6 h-6 text-teal-600 animate-pulse" />
                     </div>
                     <h2 className="text-2xl font-bold tracking-wide text-slate-800 mb-3">Finding your match...</h2>
                     <p className="text-sm text-slate-500 mb-2 border-l-2 border-slate-300/50 pl-4 max-w-xs text-center">
@@ -673,181 +582,199 @@ export default function Dashboard() {
             <Header />
 
             {/* Main Content — search first, everything else below it */}
-            <div className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 sm:pt-28 pb-16">
+            <div className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-20 sm:pt-24 pb-16">
 
-                {/* Greeting */}
-                <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-6">
-                    <div>
-                        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">
-                            {username ? <>Hi, {username}</> : 'Welcome'}
-                        </h1>
-                        <p className="text-slate-500 mt-1">Describe who you want to meet, and Glysmork finds people who match.</p>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm text-slate-600 bg-white border border-slate-200 rounded-full px-3 py-1.5 self-start sm:self-auto">
-                        <span className="w-2 h-2 rounded-full bg-green-500" />
-                        <span><b className="text-slate-900">{onlineCount}</b> online</span>
-                        <span className="text-slate-300">·</span>
-                        <span>{totalUsers} members</span>
-                    </div>
-                </div>
+                {/* Hero: greeting + Smart Search */}
+                <section className="hero-glysmork relative overflow-hidden rounded-3xl p-5 sm:p-8 text-teal-900 rise">
+                    {/* Decoration: plain static circles (cheap to draw, never animated) */}
+                    <div aria-hidden className="pointer-events-none absolute -right-16 -top-24 w-72 h-72 rounded-full bg-white/30" />
+                    <div aria-hidden className="pointer-events-none absolute right-16 -bottom-28 w-56 h-56 rounded-full border-[20px] border-peach-400/30 hidden sm:block" />
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-
-                    {/* Left: the three ways to find people */}
-                    <div className="lg:col-span-2 flex flex-col gap-5">
-
-                        {/* Smart Search */}
-                        <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
-                            <div className="flex items-center gap-2 mb-3">
-                                <Zap className="w-4 h-4 text-sky-500" />
-                                <h2 className="font-semibold text-slate-900">Smart Search</h2>
+                    <div className="relative">
+                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-5">
+                            <div>
+                                <p className="text-teal-800 text-sm mb-1">Hi{username ? `, ${username}` : ''} 👋</p>
+                                <h1 className="text-[28px] sm:text-4xl font-semibold tracking-tight leading-tight">
+                                    Who do you want to <span className="marker-peach">meet today?</span>
+                                </h1>
                             </div>
-                            <div className="flex flex-col sm:flex-row gap-2">
+                            <div className="flex items-center gap-2 text-sm bg-white/75 border border-white rounded-full px-3 py-1.5 self-start shrink-0">
+                                <span className="relative flex h-2 w-2">
+                                    <span className="soft-ping absolute inline-flex h-full w-full rounded-full bg-green-500" />
+                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
+                                </span>
+                                <span><b>{onlineCount}</b> online</span>
+                                <span className="text-teal-900/30">·</span>
+                                <span>{totalUsers} members</span>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row gap-2">
+                            <div className="relative flex-1 min-w-0">
+                                <Zap className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-teal-600" />
                                 <input
+                                    ref={searchInputRef}
                                     type="text"
                                     value={intent}
                                     onChange={(e) => setIntent(e.target.value)}
                                     onKeyDown={(e) => e.key === 'Enter' && startMatching()}
-                                    placeholder="e.g. Python developer who loves chess"
                                     aria-label="Who do you want to meet?"
-                                    className="flex-1 min-w-0 px-4 py-3 bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-slate-400 rounded-xl transition-colors"
+                                    className="w-full pl-11 pr-4 py-3.5 bg-white text-slate-900 rounded-2xl border border-white shadow-sm focus:outline-none focus:border-teal-600 focus:ring-4 focus:ring-teal-600/15 transition-shadow"
                                 />
-                                <button
-                                    onClick={() => startMatching()}
-                                    disabled={!intent.trim() || isMatching}
-                                    className="px-6 py-3 bg-slate-900 text-white font-semibold rounded-xl flex items-center justify-center gap-2 hover:bg-slate-800 active:scale-[0.98] transition disabled:opacity-40 disabled:cursor-not-allowed"
-                                >
-                                    {isMatching ? 'Searching…' : <>Search <ArrowUpRight className="w-4 h-4" /></>}
-                                </button>
+                                <AnimatedPlaceholder
+                                    examples={SEARCH_EXAMPLES}
+                                    active={!intent}
+                                    className="absolute left-11 right-4 top-1/2 -translate-y-1/2 text-slate-400"
+                                />
                             </div>
-
-                            {/* Example searches */}
-                            {!intent && (
-                                <div className="flex flex-wrap gap-2 mt-3">
-                                    {['Co-founder for a fintech idea', 'Designer to build an app with', 'Someone into trekking'].map(ex => (
-                                        <button key={ex} onClick={() => setIntent(ex)}
-                                            className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-full px-3 py-1 hover:border-slate-400 transition-colors">
-                                            {ex}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-
-                            {/* Options */}
-                            <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-slate-100">
-                                <div className="inline-flex p-0.5 bg-slate-100 rounded-lg text-xs font-medium" role="group" aria-label="Who to search">
-                                    <button onClick={() => setIsOffline(false)} className={`px-3 py-1.5 rounded-md transition ${!isOffline ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Online now</button>
-                                    <button onClick={() => setIsOffline(true)} className={`px-3 py-1.5 rounded-md transition flex items-center gap-1 ${isOffline ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}><Clock className="w-3 h-3" />Everyone</button>
-                                </div>
-                                <div className="inline-flex p-0.5 bg-slate-100 rounded-lg text-xs font-medium" role="group" aria-label="How to connect">
-                                    <button onClick={() => setModePref('chat')} className={`px-3 py-1.5 rounded-md transition flex items-center gap-1 ${modePref === 'chat' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}><MessageSquare className="w-3 h-3" />Chat</button>
-                                    <button onClick={() => setModePref('video')} className={`px-3 py-1.5 rounded-md transition flex items-center gap-1 ${modePref === 'video' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}><Video className="w-3 h-3" />Video</button>
-                                </div>
-                                <button
-                                    onClick={() => setShowFilters(!showFilters)}
-                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition ${showFilters ? 'border-slate-400 text-slate-900' : 'border-slate-200 text-slate-500 hover:text-slate-900'}`}
-                                >
-                                    <Users className="w-3 h-3" />
-                                    Filters
-                                    {(languageFilter.length > 0 || genderFilter !== 'A') && (
-                                        <span className="w-4 h-4 rounded-full bg-slate-900 text-white text-[9px] font-bold flex items-center justify-center">
-                                            {[languageFilter.length > 0, genderFilter !== 'A'].filter(Boolean).length}
-                                        </span>
-                                    )}
-                                </button>
-                            </div>
-                            <p className="text-xs text-slate-400 mt-2">
-                                {isOffline
-                                    ? 'Searching everyone, including people who are offline. They’ll see your request when they’re back.'
-                                    : 'Searching people who are online right now.'}
-                            </p>
-
-                            {showFilters && (
-                                <div className="mt-4 p-4 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-4">
-                                    <div>
-                                        <div className="text-xs font-medium text-slate-500 mb-2">Speaks</div>
-                                        <div className="flex flex-wrap gap-1.5">
-                                            {[
-                                                { id: 'en', label: 'English' }, { id: 'hi', label: 'Hindi' }, { id: 'es', label: 'Spanish' },
-                                                { id: 'zh', label: 'Chinese' }, { id: 'fr', label: 'French' }, { id: 'de', label: 'German' },
-                                                { id: 'pt', label: 'Portuguese' }, { id: 'ja', label: 'Japanese' }, { id: 'ru', label: 'Russian' }
-                                            ].map(l => (
-                                                <button
-                                                    key={l.id}
-                                                    onClick={() => setLanguageFilter(prev => prev.includes(l.id) ? prev.filter(x => x !== l.id) : [...prev, l.id])}
-                                                    className={`px-3 py-1 rounded-full text-xs border transition ${languageFilter.includes(l.id) ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-400'}`}
-                                                >
-                                                    {l.label}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <div className="text-xs font-medium text-slate-500 mb-2">Gender</div>
-                                        <div className="flex flex-wrap gap-1.5">
-                                            {[{ id: 'A', label: 'Anyone' }, { id: 'M', label: 'Male' }, { id: 'F', label: 'Female' }].map(g => (
-                                                <button
-                                                    key={g.id}
-                                                    onClick={() => setGenderFilter(g.id)}
-                                                    className={`px-3 py-1 rounded-full text-xs border transition ${genderFilter === g.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-400'}`}
-                                                >
-                                                    {g.label}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center justify-between gap-3">
-                                        <p className="text-[11px] text-slate-400">Filters use what people set on their profile, so people who left it blank won&apos;t show up.</p>
-                                        <button onClick={() => { setLanguageFilter([]); setGenderFilter('A'); }} className="text-xs font-medium text-slate-500 hover:text-slate-900 shrink-0">Clear</button>
-                                    </div>
-                                </div>
-                            )}
-                        </section>
-
-                        {/* Persona Match + Roulette */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                             <button
-                                onClick={() => startPersonaMatch()}
+                                onClick={() => (intent.trim() ? startMatching() : searchInputRef.current?.focus())}
                                 disabled={isMatching}
-                                className="text-left flex flex-col justify-start bg-white border border-slate-200 rounded-2xl p-5 shadow-sm hover:border-slate-400 active:scale-[0.99] transition disabled:opacity-40 group"
+                                className="px-6 py-3.5 rounded-2xl font-semibold flex items-center justify-center gap-2 text-white bg-coral-700 hover:bg-coral-800 active:scale-[0.98] transition shadow-lg shadow-coral-700/25 disabled:opacity-60 disabled:cursor-not-allowed"
                             >
-                                <div className="w-full flex items-center justify-between mb-2">
-                                    <div className="flex items-center gap-2">
-                                        <User className="w-4 h-4 text-violet-500" />
-                                        <h2 className="font-semibold text-slate-900">Match by my profile</h2>
-                                    </div>
-                                    <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-slate-900 transition-colors" />
-                                </div>
-                                <p className="text-sm text-slate-500">People who share your interests and skills. No typing needed.</p>
-                            </button>
-
-                            <button
-                                onClick={() => startOmegleMatch()}
-                                disabled={isMatching || isOffline}
-                                title={isOffline ? 'Random match only works with people online now' : undefined}
-                                className="text-left flex flex-col justify-start bg-white border border-slate-200 rounded-2xl p-5 shadow-sm hover:border-slate-400 active:scale-[0.99] transition disabled:opacity-40 disabled:cursor-not-allowed group"
-                            >
-                                <div className="w-full flex items-center justify-between mb-2">
-                                    <div className="flex items-center gap-2">
-                                        <Shuffle className="w-4 h-4 text-green-500" />
-                                        <h2 className="font-semibold text-slate-900">Random match</h2>
-                                    </div>
-                                    <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-slate-900 transition-colors" />
-                                </div>
-                                <p className="text-sm text-slate-500">
-                                    {isOffline ? 'Switch to “Online now” to use this.' : 'Meet someone new who is online right now.'}
-                                </p>
+                                {isMatching ? 'Searching…' : <>Find people <ArrowUpRight className="w-4 h-4" /></>}
                             </button>
                         </div>
+
+                        {/* Quick ideas: one scrolling row on phones, wrapped on bigger screens */}
+                        <div className="no-scrollbar flex gap-2 mt-4 overflow-x-auto sm:flex-wrap sm:overflow-visible -mx-1 px-1 pb-1">
+                            {QUICK_IDEAS.map((q, i) => (
+                                <button key={q.label} onClick={() => setIntent(q.query)}
+                                    className={`shrink-0 text-sm text-teal-900 bg-white/60 hover:bg-white border border-white/80 rounded-full px-3 py-1.5 transition-colors ${i >= 6 ? 'sm:hidden' : ''}`}>
+                                    <span className="mr-1">{q.emoji}</span>{q.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        {/* Options */}
+                        <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-teal-900/10 text-xs font-medium">
+                            <div className="inline-flex p-0.5 bg-white/50 rounded-xl" role="group" aria-label="Who to search">
+                                <button onClick={() => setIsOffline(false)} className={`px-3 py-1.5 rounded-lg transition ${!isOffline ? 'bg-white text-teal-900 shadow-sm' : 'text-teal-800 hover:text-teal-900'}`}>Online now</button>
+                                <button onClick={() => setIsOffline(true)} className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1 ${isOffline ? 'bg-white text-teal-900 shadow-sm' : 'text-teal-800 hover:text-teal-900'}`}><Clock className="w-3 h-3" />Everyone</button>
+                            </div>
+                            <div className="inline-flex p-0.5 bg-white/50 rounded-xl" role="group" aria-label="How to connect">
+                                <button onClick={() => setModePref('chat')} className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1 ${modePref === 'chat' ? 'bg-white text-teal-900 shadow-sm' : 'text-teal-800 hover:text-teal-900'}`}><MessageSquare className="w-3 h-3" />Chat</button>
+                                <button onClick={() => setModePref('video')} className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1 ${modePref === 'video' ? 'bg-white text-teal-900 shadow-sm' : 'text-teal-800 hover:text-teal-900'}`}><Video className="w-3 h-3" />Video</button>
+                            </div>
+                            <button
+                                onClick={() => setShowFilters(!showFilters)}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border transition ${showFilters ? 'bg-white text-teal-900 border-white shadow-sm' : 'border-teal-900/20 text-teal-800 hover:text-teal-900 hover:border-teal-900/40'}`}
+                            >
+                                <Users className="w-3 h-3" />
+                                Filters
+                                {(languageFilter.length > 0 || genderFilter !== 'A') && (
+                                    <span className="w-4 h-4 rounded-full bg-coral-700 text-white text-[9px] font-bold flex items-center justify-center">
+                                        {[languageFilter.length > 0, genderFilter !== 'A'].filter(Boolean).length}
+                                    </span>
+                                )}
+                            </button>
+                            <span className="text-teal-800 font-normal w-full sm:w-auto sm:ml-1">
+                                {isOffline ? 'Includes people who are away. They’ll see your request later.' : 'Only people online right now.'}
+                            </span>
+                        </div>
+
+                        {showFilters && (
+                            <div className="mt-4 p-4 bg-white text-slate-900 rounded-2xl flex flex-col gap-4 shadow-sm">
+                                <div>
+                                    <div className="text-xs font-medium text-slate-500 mb-2">Speaks</div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {[
+                                            { id: 'en', label: 'English' }, { id: 'hi', label: 'Hindi' }, { id: 'es', label: 'Spanish' },
+                                            { id: 'zh', label: 'Chinese' }, { id: 'fr', label: 'French' }, { id: 'de', label: 'German' },
+                                            { id: 'pt', label: 'Portuguese' }, { id: 'ja', label: 'Japanese' }, { id: 'ru', label: 'Russian' }
+                                        ].map(l => (
+                                            <button
+                                                key={l.id}
+                                                onClick={() => setLanguageFilter(prev => prev.includes(l.id) ? prev.filter(x => x !== l.id) : [...prev, l.id])}
+                                                className={`px-3 py-1 rounded-full text-xs border transition ${languageFilter.includes(l.id) ? 'bg-teal-700 text-white border-teal-700' : 'bg-white border-slate-200 text-slate-600 hover:border-teal-600'}`}
+                                            >
+                                                {l.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div>
+                                    <div className="text-xs font-medium text-slate-500 mb-2">Gender</div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {[{ id: 'A', label: 'Anyone' }, { id: 'M', label: 'Male' }, { id: 'F', label: 'Female' }].map(g => (
+                                            <button
+                                                key={g.id}
+                                                onClick={() => setGenderFilter(g.id)}
+                                                className={`px-3 py-1 rounded-full text-xs border transition ${genderFilter === g.id ? 'bg-teal-700 text-white border-teal-700' : 'bg-white border-slate-200 text-slate-600 hover:border-teal-600'}`}
+                                            >
+                                                {g.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div className="flex items-center justify-between gap-3">
+                                    <p className="text-[11px] text-slate-500">Filters use what people set on their profile, so people who left it blank won&apos;t show up.</p>
+                                    <button onClick={() => { setLanguageFilter([]); setGenderFilter('A'); }} className="text-xs font-medium text-slate-500 hover:text-slate-900 shrink-0">Clear</button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </section>
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mt-5">
+
+                    {/* Left: other ways to find people */}
+                    <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-5 content-start">
+                        <button
+                            onClick={() => startPersonaMatch()}
+                            disabled={isMatching}
+                            className="lift fade-up fade-up-1 relative overflow-hidden text-left flex flex-col justify-start bg-mint-100 border border-mint-200 rounded-3xl p-5 disabled:opacity-50 group"
+                        >
+                            <span aria-hidden className="pointer-events-none absolute -right-10 -bottom-14 w-40 h-40 rounded-full bg-mint-200" />
+                            <div className="relative w-full flex items-start justify-between mb-4">
+                                <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-500 to-teal-700 text-white flex items-center justify-center shadow-md shadow-teal-700/25">
+                                    <User className="w-5 h-5" />
+                                </span>
+                                <ArrowUpRight className="w-5 h-5 text-teal-700/50 group-hover:text-teal-700 transition-colors" />
+                            </div>
+                            <h2 className="relative font-semibold text-teal-900 text-lg">Match by my profile</h2>
+                            <p className="relative text-sm text-teal-800 mt-1">People who share your interests and skills. One tap, no typing.</p>
+                        </button>
+
+                        <button
+                            onClick={() => startOmegleMatch()}
+                            disabled={isMatching || isOffline}
+                            title={isOffline ? 'Roulette only works with people online now' : undefined}
+                            className="lift fade-up fade-up-2 relative overflow-hidden text-left flex flex-col justify-start bg-peach-100 border border-peach-200 rounded-3xl p-5 disabled:opacity-50 disabled:cursor-not-allowed group"
+                        >
+                            <span aria-hidden className="pointer-events-none absolute -right-10 -bottom-14 w-40 h-40 rounded-full bg-peach-200" />
+                            <div className="relative w-full flex items-start justify-between mb-4">
+                                <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-coral-500 to-coral-700 text-white flex items-center justify-center shadow-md shadow-coral-700/25">
+                                    <Shuffle className="w-5 h-5" />
+                                </span>
+                                <ArrowUpRight className="w-5 h-5 text-coral-800/50 group-hover:text-coral-800 transition-colors" />
+                            </div>
+                            <h2 className="relative font-semibold text-coral-900 text-lg">Roulette match</h2>
+                            <p className="relative text-sm text-coral-900/90 mt-1">
+                                {isOffline ? 'Switch to “Online now” to use this.' : 'Surprise me: meet someone new who is online right now.'}
+                            </p>
+                        </button>
+
+                        {/* Nudge to fill in the profile — better profiles get better matches */}
+                        {profile && !profile.bio && (
+                            <Link href="/profile" className="lift fade-up fade-up-3 sm:col-span-2 flex items-center gap-4 bg-white border border-dashed border-sand-300 rounded-3xl p-5 group">
+                                <span aria-hidden className="w-11 h-11 rounded-2xl bg-peach-200 flex items-center justify-center shrink-0 text-lg">✍️</span>
+                                <span className="flex-1">
+                                    <span className="block font-semibold text-slate-900">Add a short bio</span>
+                                    <span className="block text-sm text-slate-600">Tell people who you are and what you&apos;re looking for. It helps the right people say yes.</span>
+                                </span>
+                                <ArrowUpRight className="w-5 h-5 text-coral-700/60 group-hover:text-coral-700 transition-colors shrink-0" />
+                            </Link>
+                        )}
                     </div>
 
                     {/* Right: usage + visibility */}
-                    <aside className="flex flex-col gap-5">
-                        <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+                    <aside className="flex flex-col gap-5 fade-up fade-up-2">
+                        <section className="bg-white border border-sand-200 rounded-3xl p-5">
                             <div className="flex items-center justify-between mb-4">
                                 <h2 className="font-semibold text-slate-900">Left today</h2>
                                 {getQuota(profile)?.is_premium ? (
-                                    <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-[11px] font-semibold px-2 py-0.5 rounded-full">
+                                    <span className="inline-flex items-center gap-1 bg-amber-300 text-amber-950 text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
                                         <Zap className="w-3 h-3" /> Pro
                                         {profile?.subscription_expiry && (() => {
                                             const diff = new Date(profile.subscription_expiry).getTime() - Date.now();
@@ -857,19 +784,19 @@ export default function Dashboard() {
                                         })()}
                                     </span>
                                 ) : (
-                                    <Link href="/pricing" className="text-xs font-medium text-sky-600 hover:text-sky-700">Get more</Link>
+                                    <Link href="/pricing" className="text-xs font-semibold text-teal-700 hover:text-teal-800">Get more ✨</Link>
                                 )}
                             </div>
                             <div className="flex flex-col gap-3">
                                 {profile ? <QuotaBars profile={profile} compact /> : (
                                     <div className="space-y-3" aria-hidden>
-                                        {[0, 1, 2].map(i => <div key={i} className="h-6 bg-slate-100 rounded animate-pulse" />)}
+                                        {[0, 1, 2].map(i => <div key={i} className="h-6 bg-sand-100 rounded animate-pulse" />)}
                                     </div>
                                 )}
                             </div>
                         </section>
 
-                        <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+                        <section className="bg-white border border-sand-200 rounded-3xl p-5">
                             <label className="flex items-start justify-between gap-4 cursor-pointer">
                                 <span>
                                     <span className="block font-semibold text-slate-900 text-sm">Show me when I’m offline</span>
@@ -882,7 +809,7 @@ export default function Dashboard() {
                                         checked={!!profile?.available_for_offline_search}
                                         onChange={handleToggleOfflineSearch}
                                     />
-                                    <span className={`block w-10 h-6 rounded-full transition-colors ${profile?.available_for_offline_search ? 'bg-sky-500' : 'bg-slate-200'}`} />
+                                    <span className={`block w-10 h-6 rounded-full transition-colors ${profile?.available_for_offline_search ? 'bg-teal-600' : 'bg-slate-200'}`} />
                                     <span className={`absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform shadow-sm ${profile?.available_for_offline_search ? 'translate-x-4' : ''}`} />
                                 </span>
                             </label>

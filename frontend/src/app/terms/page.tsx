@@ -21,7 +21,7 @@ export default function TermsOfService() {
                 <div className="space-y-8 leading-relaxed text-sm text-slate-600">
                     <section>
                         <h2 className="text-xl font-semibold text-slate-900 mb-3">1. Acceptance of Terms</h2>
-                        <p>By creating an account on Glysmork, you agree to these Terms of Service and our <Link href="/privacy" className="text-indigo-600 hover:text-indigo-500 underline">Privacy Policy</Link>. If you do not agree, do not use the platform.</p>
+                        <p>By creating an account on Glysmork, you agree to these Terms of Service and our <Link href="/privacy" className="text-teal-700 hover:text-teal-700 underline">Privacy Policy</Link>. If you do not agree, do not use the platform.</p>
                     </section>
 
                     <section>
@@ -58,7 +58,7 @@ export default function TermsOfService() {
                             <li>Subscriptions are available on a Weekly, Monthly, 3-Month, 6-Month, or Yearly basis. Yearly pricing provides the greatest cost benefit.</li>
                             <li>Subscriptions are activated immediately upon successful payment and extend your existing subscription if one is already active.</li>
                             <li>All payments are processed securely via Razorpay. Glysmork does not store your payment card details.</li>
-                            <li><strong className="text-slate-800">Refund Policy:</strong> Subscriptions are non-refundable once activated. If you experience a billing issue, contact <span className="text-indigo-600 font-medium">billing@glysmork.com</span> within 7 days of purchase.</li>
+                            <li><strong className="text-slate-800">Refund Policy:</strong> Subscriptions are non-refundable once activated. If you experience a billing issue, contact <span className="text-teal-700 font-medium">billing@glysmork.com</span> within 7 days of purchase.</li>
                         </ul>
                     </section>
 
@@ -125,14 +125,14 @@ export default function TermsOfService() {
 
                     <section>
                         <h2 className="text-xl font-semibold text-slate-900 mb-3">13. Contact</h2>
-                        <p>For questions about these terms, contact us at <span className="text-indigo-600 font-medium">legal@glysmork.com</span>. For billing issues, contact <span className="text-indigo-600 font-medium">billing@glysmork.com</span>.</p>
+                        <p>For questions about these terms, contact us at <span className="text-teal-700 font-medium">legal@glysmork.com</span>. For billing issues, contact <span className="text-teal-700 font-medium">billing@glysmork.com</span>.</p>
                     </section>
                 </div>
 
                 <div className="mt-16 pt-8 border-t border-slate-200 text-center">
-                    <Link href="/privacy" className="text-indigo-600 hover:text-indigo-500 text-sm font-medium">Privacy Policy</Link>
+                    <Link href="/privacy" className="text-teal-700 hover:text-teal-700 text-sm font-medium">Privacy Policy</Link>
                     <span className="text-slate-300 mx-3">•</span>
-                    <Link href="/wallet" className="text-indigo-600 hover:text-indigo-500 text-sm font-medium">Subscription Plans</Link>
+                    <Link href="/wallet" className="text-teal-700 hover:text-teal-700 text-sm font-medium">Subscription Plans</Link>
                     <span className="text-slate-300 mx-3">•</span>
                     <Link href="/" className="text-slate-500 hover:text-slate-700 text-sm font-medium">Back to Home</Link>
                 </div>

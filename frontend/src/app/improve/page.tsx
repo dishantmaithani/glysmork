@@ -97,7 +97,7 @@ export default function ImprovementBot() {
     };
 
     return (
-        <div className="flex flex-col h-screen bg-background relative overflow-hidden">
+        <div className="flex flex-col h-screen bg-glysmork relative overflow-hidden">
 
             {/* Ambient Background */}
 
@@ -106,7 +106,7 @@ export default function ImprovementBot() {
                 <Logo size="sm" showText={false} />
                 <div className="h-8 w-px bg-white/10" />
                 <Link href="/dashboard" className="p-2 -ml-2 rounded-full hover:bg-white/80 transition-colors">
-                    <ArrowLeft className="w-5 h-5 text-gray-400" />
+                    <ArrowLeft className="w-5 h-5 text-slate-500" />
                 </Link>
 
                 <div className="flex items-center gap-3">
@@ -114,11 +114,11 @@ export default function ImprovementBot() {
                         <Bot className="w-5 h-5 text-white" />
                     </div>
                     <div>
-                        <h2 className="font-semibold text-white flex items-center gap-2">
+                        <h2 className="font-semibold text-slate-900 flex items-center gap-2">
                             Improvement Bot
-                            <span className="px-2 py-0.5 text-[10px] bg-emerald-500/20 text-emerald-400 rounded-full border border-slate-800 font-sans text-[13px] font-medium uppercase tracking-wider">AI</span>
+                            <span className="px-2 py-0.5 text-[10px] bg-emerald-500/20 text-teal-700 rounded-full border border-slate-800 font-sans text-[13px] font-medium uppercase tracking-wider">AI</span>
                         </h2>
-                        <p className="text-xs text-emerald-400 font-sans text-[13px] font-medium">Uses your profile insights</p>
+                        <p className="text-xs text-teal-700 font-sans text-[13px] font-medium">Uses your profile insights</p>
                     </div>
                 </div>
             </header>
@@ -134,12 +134,12 @@ export default function ImprovementBot() {
                         className="flex flex-col items-center justify-center h-full max-w-lg mx-auto"
                     >
                         <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-600/20 flex items-center justify-center mb-6 border border-emerald-500/20">
-                            <Sparkles className="w-10 h-10 text-emerald-400" />
+                            <Sparkles className="w-10 h-10 text-teal-700" />
                         </div>
-                        <h2 className="text-2xl font-bold mb-2 bg-clip-text text-transparent bg-gradient-to-r from-emerald-300 to-teal-200">
+                        <h2 className="text-2xl font-bold mb-2 text-teal-900">
                             What do you want to improve?
                         </h2>
-                        <p className="text-gray-500 text-center mb-10 text-sm leading-relaxed">
+                        <p className="text-slate-600 text-center mb-10 text-sm leading-relaxed">
                             I analyze your psychological profile, behavioral patterns, and shared experiences to give you advice no generic bot ever could.
                         </p>
 
@@ -153,16 +153,16 @@ export default function ImprovementBot() {
                                     onClick={() => sendMessage(s.text)}
                                     className="glass-panel p-4 text-left hover:bg-white/80 transition-all hover:-translate-y-1 duration-300 flex items-start gap-3 group"
                                 >
-                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${s.color === 'purple' ? 'bg-purple-500/20' :
+                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${s.color === 'purple' ? 'bg-teal-600/20' :
                                         s.color === 'pink' ? 'bg-pink-500/20' :
                                             s.color === 'blue' ? 'bg-blue-500/20' : 'bg-emerald-500/20'
                                         }`}>
-                                        <s.icon className={`w-4 h-4 ${s.color === 'purple' ? 'text-purple-400' :
+                                        <s.icon className={`w-4 h-4 ${s.color === 'purple' ? 'text-teal-600' :
                                             s.color === 'pink' ? 'text-pink-400' :
-                                                s.color === 'blue' ? 'text-blue-400' : 'text-emerald-400'
+                                                s.color === 'blue' ? 'text-blue-400' : 'text-teal-700'
                                             }`} />
                                     </div>
-                                    <span className="text-sm text-gray-300 group-hover:text-white transition-colors leading-relaxed">{s.text}</span>
+                                    <span className="text-sm text-slate-700 group-hover:text-slate-900 transition-colors leading-relaxed">{s.text}</span>
                                 </motion.button>
                             ))}
                         </div>
@@ -184,21 +184,21 @@ export default function ImprovementBot() {
                                 {/* Avatar */}
                                 <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-1 ${msg.role === 'bot'
                                     ? 'bg-gradient-to-br from-emerald-500 to-teal-600 shadow-[0_0_12px_rgba(16,185,129,0.3)]'
-                                    : 'bg-purple-600'
+                                    : 'bg-teal-700'
                                     }`}>
                                     {msg.role === 'bot' ? <Bot className="w-4 h-4 text-white" /> : <User className="w-4 h-4 text-white" />}
                                 </div>
 
                                 {/* Bubble */}
                                 <div className={`px-4 py-3 rounded-2xl ${msg.role === 'user'
-                                    ? 'bg-purple-600 text-white rounded-br-sm'
-                                    : 'glass-panel text-gray-200 rounded-bl-sm border-emerald-500/10'
+                                    ? 'bg-teal-700 text-white rounded-br-sm'
+                                    : 'glass-panel text-slate-800 rounded-bl-sm border-emerald-500/10'
                                     }`}>
                                     {msg.role === 'bot' ? (
                                         <div className="prose prose-invert prose-sm max-w-none">
                                             {msg.content.split('\n').map((line, i) => {
                                                 if (line.startsWith('**') && line.endsWith('**')) {
-                                                    return <p key={i} className="font-bold text-emerald-300 mt-3 mb-1">{line.replace(/\*\*/g, '')}</p>;
+                                                    return <p key={i} className="font-bold text-teal-800 mt-3 mb-1">{line.replace(/\*\*/g, '')}</p>;
                                                 }
                                                 if (line.match(/^\d+\./)) {
                                                     return <p key={i} className="ml-4 text-sm leading-relaxed mb-1">{line}</p>;
@@ -229,8 +229,8 @@ export default function ImprovementBot() {
                             </div>
                             <div className="glass-panel px-5 py-3 rounded-2xl rounded-bl-sm border-emerald-500/10">
                                 <div className="flex items-center gap-2">
-                                    <Loader2 className="w-4 h-4 text-emerald-400 animate-spin" />
-                                    <span className="text-sm text-gray-400 font-sans text-[13px] font-medium">Reflecting on your journey...</span>
+                                    <Loader2 className="w-4 h-4 text-teal-700 animate-spin" />
+                                    <span className="text-sm text-slate-500 font-sans text-[13px] font-medium">Reflecting on your journey...</span>
                                 </div>
                             </div>
                         </motion.div>
@@ -250,17 +250,17 @@ export default function ImprovementBot() {
                         onKeyDown={(e) => e.key === 'Enter' && !isTyping && sendMessage(inputText)}
                         placeholder="Ask anything about self-improvement..."
                         disabled={isTyping}
-                        className="w-full bg-white/80 border border-slate-200/60 shadow-sm rounded-full py-4 pl-6 pr-16 text-white focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all placeholder-gray-500 disabled:opacity-50"
+                        className="w-full bg-white/80 border border-slate-200/60 shadow-sm rounded-full py-4 pl-6 pr-16 text-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all placeholder-gray-500 disabled:opacity-50"
                     />
                     <button
                         onClick={() => sendMessage(inputText)}
                         disabled={!inputText.trim() || isTyping}
-                        className="absolute right-2 p-2 rounded-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:bg-gray-700 transition-colors"
+                        className="absolute right-2 p-2 rounded-full bg-teal-700 hover:bg-teal-800 disabled:opacity-50 disabled:bg-slate-300 transition-colors"
                     >
                         <Send className="w-5 h-5 ml-0.5" />
                     </button>
                 </div>
-                <p className="text-center text-[10px] text-gray-600 font-sans text-[13px] font-medium mt-3 uppercase tracking-widest">
+                <p className="text-center text-[10px] text-slate-500 font-sans text-[13px] font-medium mt-3 uppercase tracking-widest">
                     Powered by your psychological profile insights
                 </p>
             </footer>
