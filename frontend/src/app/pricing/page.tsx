@@ -24,6 +24,9 @@ interface Plan {
     features: string[];
 }
 
+// Checkout needs this public key. Without it no plan can be bought, so none is offered.
+const PAY_KEY = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '';
+
 declare global {
   interface Window {
     Razorpay: any;
@@ -39,8 +42,8 @@ export default function PricingPage() {
     useEffect(() => {
         const loadPlans = async () => {
             try {
-                const data = await fetchApi('/wallet/plans/');
-                setPlans(data);
+                const data = PAY_KEY ? await fetchApi('/wallet/plans/') : [];
+                setPlans(Array.isArray(data) ? data : []);
             } catch (error) {
                 console.error("Failed to load plans:", error);
             } finally {
@@ -64,7 +67,7 @@ export default function PricingPage() {
 
             // 2. Open Razorpay Modal
             const options = {
-                key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '',
+                key: PAY_KEY,
                 amount: orderData.amount,
                 currency: orderData.currency,
                 name: "Glysmork",

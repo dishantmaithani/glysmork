@@ -11,9 +11,19 @@ from datetime import timedelta
 # Razorpay Client
 razorpay_client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
 
+
+def payments_ready():
+    """True once both Razorpay keys are set on this server."""
+    return bool(settings.RAZORPAY_KEY_ID and settings.RAZORPAY_KEY_SECRET)
+
+
 class PlanListView(APIView):
     permission_classes = [permissions.AllowAny]
     def get(self, request):
+        # A plan can only be bought when the payment keys are set. Until then offer none,
+        # so the site says "Plans aren't available right now" instead of showing buttons that fail.
+        if not payments_ready():
+            return Response([])
         plans = SubscriptionPlan.objects.filter(is_active=True).order_by('price_inr')
         data = [{
             "id": p.id,
@@ -28,6 +38,9 @@ class CreateOrderView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
+        if not payments_ready():
+            return Response({"error": "Payments are not set up yet"},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
         user = request.user
         product_type = request.data.get('product_type') # 'subscription'
         item_id = request.data.get('item_id')
