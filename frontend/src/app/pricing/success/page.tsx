@@ -20,7 +20,6 @@ export default function PricingSuccess() {
 
     return (
         <div className="min-h-screen bg-[#0a0f18] text-white flex flex-col items-center justify-center p-6 text-center font-sans overflow-hidden">
-            <div className="fixed top-[20%] left-[10%] w-[400px] h-[400px] bg-cyan-500/10 blur-[100px] rounded-full pointer-events-none" />
             
             <motion.div
                 initial={{ scale: 0.8, opacity: 0 }}
@@ -32,7 +31,7 @@ export default function PricingSuccess() {
                     <Logo />
                 </div>
 
-                <div className="bg-slate-900/40 backdrop-blur-2xl border border-cyan-500/30 rounded-[32px] p-10 shadow-2xl relative overflow-hidden">
+                <div className="bg-slate-900/40 border border-cyan-500/30 rounded-[32px] p-10 shadow-2xl relative overflow-hidden">
                     <div className="absolute top-0 right-0 p-4">
                         <Sparkles className="w-5 h-5 text-amber-400 opacity-50" />
                     </div>

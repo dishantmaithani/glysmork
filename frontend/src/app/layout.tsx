@@ -1,22 +1,20 @@
 import type { Metadata } from "next";
-import { Outfit, Inter, Dancing_Script } from "next/font/google";
+import { Outfit, Inter } from "next/font/google";
 import "./globals.css";
 
 const outfit = Outfit({
   variable: "--font-outfit",
   subsets: ["latin"],
+  display: "swap",
 });
 
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
+  display: "swap",
+  preload: false, // only used for small monospace bits
 });
 
-const dancingScript = Dancing_Script({
-  variable: "--font-dancing",
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.glysmork.com"),
@@ -62,7 +60,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${outfit.variable} ${inter.variable} ${dancingScript.variable} antialiased`}
+        className={`${outfit.variable} ${inter.variable} antialiased`}
         style={{ backgroundColor: '#FFFFFF', overflowX: 'hidden' }}
       >
         <ThemeProvider
@@ -79,9 +77,9 @@ export default function RootLayout({
                 <main className="flex-1 flex flex-col">
                   {children}
                 </main>
-                <footer className="w-full py-4 px-6 text-center text-[12px] font-semibold bg-white border-t border-slate-200 flex justify-center gap-6 mt-auto shrink-0 relative z-40">
-                  <a href="/privacy" className="text-slate-700 underline underline-offset-2 hover:text-black transition-colors">Privacy Policy</a>
-                  <a href="/terms" className="text-slate-700 underline underline-offset-2 hover:text-black transition-colors">Terms of Service</a>
+                <footer className="w-full py-4 px-6 text-center text-xs font-medium bg-white border-t border-slate-200 flex flex-wrap justify-center gap-x-6 gap-y-1 mt-auto shrink-0 relative z-40">
+                  <a href="/privacy" className="text-slate-600 hover:text-black transition-colors whitespace-nowrap">Privacy Policy</a>
+                  <a href="/terms" className="text-slate-600 hover:text-black transition-colors whitespace-nowrap">Terms of Service</a>
                   <span className="text-slate-400">© {new Date().getFullYear()} Glysmork</span>
                 </footer>
               </div>

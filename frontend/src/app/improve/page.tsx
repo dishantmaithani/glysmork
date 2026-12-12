@@ -100,8 +100,6 @@ export default function ImprovementBot() {
         <div className="flex flex-col h-screen bg-background relative overflow-hidden">
 
             {/* Ambient Background */}
-            <div className="fixed top-[-20%] right-[-10%] w-[50vw] h-[50vw] bg-emerald-900/10 blur-[150px] rounded-full pointer-events-none" />
-            <div className="fixed bottom-[-20%] left-[-10%] w-[40vw] h-[40vw] bg-purple-900/10 blur-[120px] rounded-full pointer-events-none" />
 
             {/* Header */}
             <header className="h-16 glass-panel rounded-none border-x-0 border-t-0 flex items-center gap-4 px-6 z-10 shrink-0">

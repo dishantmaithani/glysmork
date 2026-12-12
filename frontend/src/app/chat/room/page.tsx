@@ -626,8 +626,8 @@ export default function ChatRoom() {
             </main>
 
             {/* Input Footer */}
-            <footer className="bg-white/90 backdrop-blur-2xl border-t border-slate-200/60 p-4 shrink-0 z-20">
-                <div className="flex items-end gap-3 bg-[#fafaf9] rounded-[24px] px-4 py-2 border border-slate-200 focus-within:border-slate-400 focus-within:shadow-sm transition-all shadow-inner">
+            <footer className="bg-white/90 border-t border-slate-200/60 p-4 shrink-0 z-20">
+                <div className="flex items-end gap-3 bg-[#f6f7f5] rounded-[24px] px-4 py-2 border border-slate-200 focus-within:border-slate-400 focus-within:shadow-sm transition-all shadow-inner">
                     <input
                         type="text"
                         value={inputText}

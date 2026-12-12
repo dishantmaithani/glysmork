@@ -144,8 +144,6 @@ export default function PricingPage() {
             <Script src="https://checkout.razorpay.com/v1/checkout.js" />
             
             {/* Fluid Background Elements */}
-            <div className="fixed top-[-10%] left-[-5%] w-[500px] h-[500px] bg-cyan-500/10 blur-[120px] rounded-full pointer-events-none animate-pulse" />
-            <div className="fixed bottom-[-10%] right-[-5%] w-[600px] h-[600px] bg-purple-500/10 blur-[150px] rounded-full pointer-events-none" />
 
             {/* Navigation */}
             <nav className="relative z-50 flex items-center justify-between px-6 py-6 max-w-7xl mx-auto">
@@ -193,8 +191,8 @@ export default function PricingPage() {
                                 key={plan.id}
                                 initial={{ opacity: 0, y: 30 }}
                                 animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: idx * 0.1 }}
-                                className={`relative group bg-slate-900/40 backdrop-blur-xl border ${getBorder(idx)} rounded-[32px] p-6 md:p-10 flex flex-col h-full shadow-2xl overflow-hidden`}
+                                transition={{ delay: Math.min(idx, 5) * 0.03, duration: 0.2 }}
+                                className={`relative group bg-slate-900/40 border ${getBorder(idx)} rounded-[32px] p-6 md:p-10 flex flex-col h-full shadow-2xl overflow-hidden`}
                             >
                                 {idx === 1 && (
                                     <div className="absolute top-0 right-0 pt-6 pr-6">
@@ -256,7 +254,7 @@ export default function PricingPage() {
                 <motion.div 
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    transition={{ delay: 0.5 }}
+                    transition={{ duration: 0.2 }}
                     className="mt-16 flex flex-wrap justify-center gap-8 text-slate-500"
                 >
                     <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest">

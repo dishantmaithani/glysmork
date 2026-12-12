@@ -54,22 +54,22 @@ export default function DiscoveryPage() {
     };
 
     return (
-        <main className="min-h-screen relative bg-gradient-to-br from-[#dcedec] via-[#f3f0e8] to-[#fadac0] text-slate-900 overflow-y-auto selection:bg-cyan-500/30 font-sans">
+        <main className="min-h-screen relative bg-[#f6f7f5] text-slate-900 overflow-y-auto selection:bg-cyan-500/30 font-sans">
             <Header />
 
-            <div className="relative z-10 w-full max-w-[1400px] mx-auto px-6 md:px-12 pt-32 pb-20">
-                <div className="flex justify-between items-center mb-12">
+            <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-24 pb-20">
+                <div className="flex justify-between items-center mb-8">
                     <div>
                         <button 
                             onClick={() => window.location.href = '/dashboard'}
-                            className="flex items-center gap-2 text-slate-500 hover:text-slate-900 font-bold text-xs uppercase tracking-widest mb-4 transition-colors"
+                            className="flex items-center gap-2 text-slate-500 hover:text-slate-900 font-medium text-sm mb-3 transition-colors"
                         >
-                            <ArrowLeft className="w-4 h-4" /> Back to Dashboard
+                            <ArrowLeft className="w-4 h-4" /> New search
                         </button>
-                        <h2 className="text-4xl font-black text-slate-900 tracking-tighter uppercase" >
-                            Network Results
-                        </h2>
-                        <div className="mt-4 flex flex-wrap items-center gap-4">
+                        <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight">
+                            Results
+                        </h1>
+                        <div className="mt-1 flex flex-wrap items-center gap-4">
                             {searchingIntent && <p className="text-slate-500 text-sm font-medium">Best matches for: &quot;{searchingIntent}&quot;</p>}
                         </div>
                         {notice && (
@@ -82,7 +82,7 @@ export default function DiscoveryPage() {
 
                 {discoveryResults.length === 0 ? (
                     <div className="py-20 text-center text-slate-500 font-semibold">
-                        No results loaded. Please initiate a search from the dashboard.
+                        No results yet. <a href="/dashboard" className="text-slate-900 underline underline-offset-2">Start a search</a> to find people.
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -91,18 +91,18 @@ export default function DiscoveryPage() {
                                 key={result.username}
                                 initial={{ opacity: 0, y: 20 }}
                                 animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: idx * 0.1 }}
+                                transition={{ delay: Math.min(idx, 5) * 0.03, duration: 0.2 }}
                                 className="bg-white border border-slate-200/50 p-6 flex flex-col relative rounded-2xl shadow-sm hover:shadow-md transition-shadow"
                             >
                                 <div className="absolute top-3 right-3">
-                                    <div className="text-[9px] font-black uppercase tracking-widest text-slate-900 border border-slate-200 bg-white/80 backdrop-blur-md px-2.5 py-1 rounded-full shadow-sm">
-                                        {result.score}% Match
+                                    <div className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
+                                        {result.score}% match
                                     </div>
                                 </div>
 
                                 <div className="flex items-center gap-4 mb-4">
                                     <div className="relative">
-                                        <div className="w-14 h-14 rounded-2xl bg-slate-900 flex items-center justify-center text-white font-black text-2xl shadow-lg">
+                                        <div className="w-12 h-12 rounded-full bg-slate-900 flex items-center justify-center text-white font-semibold text-xl">
                                             {result.username.charAt(0).toUpperCase()}
                                         </div>
                                         {result.is_online && (

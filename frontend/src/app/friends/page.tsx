@@ -83,7 +83,7 @@ export default function FriendsPage() {
     };
 
     return (
-        <main className="min-h-screen bg-[#fafaf9] text-slate-900 transition-colors duration-300 overflow-hidden">
+        <main className="min-h-screen bg-[#f6f7f5] text-slate-900 transition-colors duration-300 overflow-hidden">
 
             <Header />
 

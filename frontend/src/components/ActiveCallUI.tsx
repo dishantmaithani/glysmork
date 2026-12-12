@@ -59,12 +59,11 @@ export default function ActiveCallUI() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="fixed inset-0 z-[10000] bg-[#fafaf9] flex flex-col items-center justify-center overflow-hidden"
+                className="fixed inset-0 z-[10000] bg-[#f6f7f5] flex flex-col items-center justify-center overflow-hidden"
             >
                 {!isVideo && <audio ref={audioRef} autoPlay />}
 
                 {/* Ambient background */}
-                <div className="absolute inset-0 top-[10%] left-[20%] w-[600px] h-[600px] bg-white/60 blur-[150px] rounded-full mix-blend-overlay pointer-events-none z-10" />
                 <div className={`absolute inset-0 bg-gradient-to-br from-[#dcedec]/50 via-white/50 to-[#fadac0]/50 pointer-events-none z-10 ${isVideo ? 'opacity-40' : ''}`} />
 
                 {/* Video Streams Container */}
@@ -142,7 +141,7 @@ export default function ActiveCallUI() {
                     </div>
 
                     {/* Controls */}
-                    <div className={`flex items-center justify-center gap-8 ${isVideo ? 'absolute bottom-8 bg-white/90 px-10 py-5 rounded-full backdrop-blur-2xl border border-slate-200/60 shadow-xl' : 'mt-8'}`}>
+                    <div className={`flex items-center justify-center gap-8 ${isVideo ? 'absolute bottom-8 bg-white/90 px-10 py-5 rounded-full border border-slate-200/60 shadow-xl' : 'mt-8'}`}>
                         <button 
                             onClick={toggleMute}
                             className={`w-16 h-16 rounded-full flex items-center justify-center transition-all ${isMuted ? 'bg-rose-50 text-rose-500 border border-rose-200 shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'}`}

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { fetchApi, getMediaUrl } from '@/lib/api';
 import Link from 'next/link';
+import Header from '@/components/Header';
 import { ArrowLeft, User, Activity, Edit3, AlertTriangle, ShieldCheck, Upload, CheckCircle, X, Camera } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -219,25 +220,17 @@ export default function ProfilePage() {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-[#fafaf9] flex items-center justify-center text-slate-900 flex-col gap-6 relative overflow-hidden text-center">
-                <div className="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] rounded-full bg-purple-500/5 blur-[120px] pointer-events-none" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[40vw] h-[40vw] rounded-full bg-cyan-500/5 blur-[100px] pointer-events-none" />
-                
-                <div className="relative">
-                    <div className="w-12 h-12 border-t-2 border-r-2 border-cyan-500 rounded-full animate-spin"></div>
-                    <div className="absolute inset-0 w-12 h-12 border-2 border-slate-200 rounded-full"></div>
-                </div>
-                <p className="text-sm font-bold tracking-[0.2em] text-slate-400 uppercase animate-pulse">Synchronizing Profile Insights</p>
+            <div className="min-h-screen bg-[#f6f7f5] flex items-center justify-center">
+                <div className="w-8 h-8 border-2 border-slate-200 border-t-slate-700 rounded-full animate-spin" aria-label="Loading your profile" />
             </div>
         );
     }
 
     if (error) {
         return (
-            <div className="min-h-screen bg-[#fafaf9] flex flex-col items-center justify-center text-slate-900 p-8 relative overflow-hidden">
-                <div className="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] rounded-full bg-red-500/5 blur-[120px] pointer-events-none" />
+            <div className="min-h-screen bg-[#f6f7f5] flex flex-col items-center justify-center text-slate-900 p-8 relative overflow-hidden">
                 
-                <div className="bg-white/80 border border-slate-200/60 shadow-sm p-8 rounded-3xl backdrop-blur-xl max-w-md w-full text-center shadow-2xl relative z-10">
+                <div className="bg-white/80 border border-slate-200/60 shadow-sm p-8 rounded-3xl max-w-md w-full text-center shadow-2xl relative z-10">
                     <div className="w-16 h-16 bg-red-500/10 border border-red-500/20 rounded-2xl flex items-center justify-center mx-auto mb-6">
                         <AlertTriangle className="w-8 h-8 text-red-500" />
                     </div>
@@ -257,18 +250,11 @@ export default function ProfilePage() {
     const avatarSrc = getMediaUrl(rawAvatarSrc);
 
     return (
-        <div className="min-h-screen bg-[#fafaf9] text-slate-900 selection:bg-cyan-500/30 font-sans p-6 md:p-12 relative overflow-hidden pb-32">
+        <div className="min-h-screen bg-[#f6f7f5] text-slate-900 selection:bg-sky-500/20 font-sans px-4 sm:px-6 pt-24 relative pb-32">
+            <Header />
 
-            <div className="max-w-6xl mx-auto relative z-20">
-                {/* Header */}
-                <div className="flex justify-between items-center mb-12">
-                    <Link href="/dashboard" className="flex items-center gap-2 text-slate-500 hover:text-slate-900 transition-colors font-bold text-xs uppercase px-5 py-2.5 border border-slate-200 rounded-2xl bg-white shadow-sm">
-                        <ArrowLeft className="w-4 h-4" /> Dashboard
-                    </Link>
-                    <h1 className="text-sm font-bold tracking-widest text-slate-400 uppercase border-b border-slate-200 pb-2">
-                        Neural Identity Profile
-                    </h1>
-                </div>
+            <div className="max-w-5xl mx-auto relative z-20">
+                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 mb-6">Your profile</h1>
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
@@ -277,7 +263,7 @@ export default function ProfilePage() {
                         <motion.div
                             initial={{ y: 20, opacity: 0 }}
                             animate={{ y: 0, opacity: 1 }}
-                            className="bg-white/80 backdrop-blur-2xl border border-slate-200/60 p-6 md:p-8 rounded-[24px] md:rounded-[32px] shadow-xl relative overflow-hidden group"
+                            className="bg-white/80 border border-slate-200/60 p-6 md:p-8 rounded-[24px] md:rounded-[32px] shadow-xl relative overflow-hidden group"
                         >
                             {/* The Persona Image */}
                             <div className="aspect-square w-full bg-slate-100 border border-slate-200 rounded-[24px] mb-6 relative overflow-hidden flex items-center justify-center shadow-inner group/avatar">
@@ -285,7 +271,7 @@ export default function ProfilePage() {
                                     <img
                                         src={avatarSrc}
                                         alt="User Avatar"
-                                        className="w-full h-full object-cover mix-blend-luminosity group-hover/avatar:mix-blend-normal transition-all duration-700 scale-105 group-hover/avatar:scale-100"
+                                        width={512} height={512} decoding="async" className="w-full h-full object-cover"
                                     />
                                 ) : (
                                     <div className="text-slate-500 text-xs text-center p-6 flex flex-col items-center gap-3">
@@ -303,7 +289,7 @@ export default function ProfilePage() {
                                     <span className="text-xs font-bold uppercase tracking-widest text-white">Edit Photo</span>
                                 </button>
 
-                                <div className={`absolute top-3 right-3 backdrop-blur-md border shadow-sm px-3 py-1.5 rounded-full flex items-center gap-2 text-[10px] font-bold z-10 ${
+                                <div className={`absolute top-3 right-3 border shadow-sm px-3 py-1.5 rounded-full flex items-center gap-2 text-[10px] font-bold z-10 ${
                                     profileData?.trust_tier === 'A' ? 'bg-green-50/90 text-green-700 border-green-200' :
                                     profileData?.trust_tier === 'B' ? 'bg-amber-50/90 text-amber-700 border-amber-200' :
                                     profileData?.trust_tier === 'C' ? 'bg-orange-50/90 text-orange-700 border-orange-200' :
@@ -447,8 +433,8 @@ export default function ProfilePage() {
                         <motion.div
                             initial={{ y: 40, opacity: 0 }}
                             animate={{ y: 0, opacity: 1 }}
-                            transition={{ delay: 0.2 }}
-                            className="bg-white/90 backdrop-blur-2xl border border-slate-200/60 p-6 md:p-10 rounded-[24px] md:rounded-[32px] shadow-xl relative overflow-hidden h-full"
+                            transition={{ duration: 0.2 }}
+                            className="bg-white/90 border border-slate-200/60 p-6 md:p-10 rounded-[24px] md:rounded-[32px] shadow-xl relative overflow-hidden h-full"
                         >
                             <div className="absolute top-0 right-0 p-8 opacity-[0.03] pointer-events-none">
                                 <Brain className="w-48 h-48 text-indigo-900" />

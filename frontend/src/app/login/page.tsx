@@ -154,17 +154,15 @@ function LoginContent() {
 
     return (
         <GoogleOAuthProvider clientId={googleClientId}>
-            <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-gradient-to-br from-[#dcedec] via-[#f5f3ed] to-[#fadac0] text-slate-900 selection:bg-cyan-500/30 font-sans">
+            <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-[#f6f7f5] text-slate-900 selection:bg-cyan-500/30 font-sans">
                 
                 {/* Ambient Background Glows */}
-                <div className="absolute top-[10%] left-[20%] w-[600px] h-[600px] bg-white/60 blur-[150px] rounded-full mix-blend-overlay pointer-events-none" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-cyan-100/50 blur-[120px] rounded-full mix-blend-overlay pointer-events-none" />
 
                 <motion.div
                     initial={{ opacity: 0, scale: 0.95, y: 10 }}
                     animate={{ opacity: 1, scale: 1, y: 0 }}
                     transition={{ duration: 0.5, ease: "easeOut" }}
-                    className="w-full max-w-md p-6 sm:p-10 relative z-20 bg-white/70 backdrop-blur-2xl border border-white/80 rounded-[32px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)]"
+                    className="w-full max-w-md p-6 sm:p-10 relative z-20 bg-white/70 border border-white/80 rounded-[32px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)]"
                 >
                     {/* Branding Header */}
                     <div className="flex flex-col items-center mb-8 mt-2">

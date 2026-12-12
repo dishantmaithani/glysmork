@@ -54,13 +54,13 @@ export default function PublicProfilePage() {
     };
 
     if (loading) return (
-        <div className="flex h-screen items-center justify-center bg-gradient-to-br from-[#dcedec] via-[#f3f0e8] to-[#fadac0]">
+        <div className="flex h-screen items-center justify-center bg-[#f6f7f5]">
             <div className="w-10 h-10 border-2 border-t-slate-800 border-slate-200 rounded-full animate-spin" />
         </div>
     );
 
     if (error || !profile) return (
-        <div className="flex flex-col h-screen items-center justify-center bg-gradient-to-br from-[#dcedec] via-[#f3f0e8] to-[#fadac0] p-6 text-center">
+        <div className="flex flex-col h-screen items-center justify-center bg-[#f6f7f5] p-6 text-center">
             <h1 className="text-2xl font-bold text-slate-800 mb-2">Profile Not Found</h1>
             <p className="text-slate-500 mb-6">{error || 'This user does not exist.'}</p>
             <button onClick={() => router.back()} className="px-6 py-2 bg-slate-900 text-white rounded-full text-sm font-bold">Go Back</button>
@@ -68,7 +68,7 @@ export default function PublicProfilePage() {
     );
 
     if (profile.message === 'This profile is private.') return (
-        <div className="flex flex-col h-screen items-center justify-center bg-gradient-to-br from-[#dcedec] via-[#f3f0e8] to-[#fadac0] p-6 text-center">
+        <div className="flex flex-col h-screen items-center justify-center bg-[#f6f7f5] p-6 text-center">
             <ShieldCheck className="w-16 h-16 text-slate-400 mb-4" />
             <h1 className="text-2xl font-bold text-slate-800 mb-2">Private Profile</h1>
             <p className="text-slate-500 mb-6">This user has set their profile to private.</p>
@@ -81,10 +81,9 @@ export default function PublicProfilePage() {
     const psych = profile.psychological_profile || {};
 
     return (
-        <main className="min-h-screen bg-gradient-to-br from-[#dcedec] via-[#f3f0e8] to-[#fadac0] text-slate-900 font-sans">
+        <main className="min-h-screen bg-[#f6f7f5] text-slate-900 font-sans">
             {/* Ambient */}
             <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-                <div className="absolute top-[5%] right-[5%] w-[500px] h-[500px] bg-white/50 blur-[100px] rounded-full mix-blend-overlay" />
             </div>
 
             <div className="relative z-10 max-w-2xl mx-auto px-4 pt-6 pb-20">
@@ -96,7 +95,7 @@ export default function PublicProfilePage() {
                 {/* Profile Card */}
                 <motion.div
                     initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
-                    className="bg-white/80 backdrop-blur-2xl border border-white rounded-[32px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] overflow-hidden"
+                    className="bg-white/80 border border-white rounded-[32px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] overflow-hidden"
                 >
                     {/* Header */}
                     <div className="relative p-8 pb-6 flex flex-col items-center">

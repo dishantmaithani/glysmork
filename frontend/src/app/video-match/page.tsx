@@ -237,7 +237,7 @@ export default function VideoMatchPage() {
                         className="absolute top-6 left-6 right-6 z-40 flex justify-between items-start"
                     >
                         <div className="flex flex-col gap-1">
-                            <div className="flex items-center gap-2 bg-black/40 backdrop-blur-md px-4 py-2 rounded-2xl border border-white/10 shadow-2xl">
+                            <div className="flex items-center gap-2 bg-black/40 px-4 py-2 rounded-2xl border border-white/10 shadow-2xl">
                                 <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                                 <span className="text-white font-bold tracking-wide uppercase text-sm">
                                     {partnerUsername || 'Connected'}
@@ -247,7 +247,7 @@ export default function VideoMatchPage() {
                                 <motion.div 
                                     initial={{ scale: 0.8, opacity: 0 }}
                                     animate={{ scale: 1, opacity: 1 }}
-                                    className="flex items-center gap-2 bg-rose-500/20 backdrop-blur-md px-3 py-1 rounded-xl border border-rose-500/30 w-fit"
+                                    className="flex items-center gap-2 bg-rose-500/20 px-3 py-1 rounded-xl border border-rose-500/30 w-fit"
                                 >
                                     <MicOff className="w-3 h-3 text-rose-500" />
                                     <span className="text-rose-500 text-[10px] font-bold uppercase tracking-tighter">Partner Muted</span>
@@ -255,7 +255,7 @@ export default function VideoMatchPage() {
                             )}
                         </div>
 
-                        <div className="bg-black/40 backdrop-blur-md px-4 py-2 rounded-2xl border border-white/10 shadow-2xl text-white font-mono text-sm tracking-widest">
+                        <div className="bg-black/40 px-4 py-2 rounded-2xl border border-white/10 shadow-2xl text-white font-mono text-sm tracking-widest">
                             {formatDuration(duration)}
                         </div>
                     </motion.div>

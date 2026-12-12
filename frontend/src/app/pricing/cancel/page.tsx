@@ -19,7 +19,7 @@ export default function PricingCancel() {
                     <Logo />
                 </div>
 
-                <div className="bg-slate-900/40 backdrop-blur-2xl border border-white/5 rounded-[32px] p-10 shadow-2xl">
+                <div className="bg-slate-900/40 border border-white/5 rounded-[32px] p-10 shadow-2xl">
                     <div className="inline-flex items-center justify-center w-16 h-16 bg-red-500/10 rounded-full border border-red-500/20 mb-6">
                         <XCircle className="w-8 h-8 text-red-500/80" />
                     </div>

@@ -277,7 +277,7 @@ export default function NotificationProvider({ children }: { children: React.Rea
                                 window.location.href = `/messages/${encodeURIComponent(notif.sender)}`;
                                 setNotifications(prev => prev.filter(n => n.sender !== notif.sender));
                             }}
-                            className="pointer-events-auto bg-white/90 backdrop-blur-xl border border-slate-200/80 p-4 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.12)] flex items-start gap-3.5 min-w-[300px] max-w-sm relative overflow-hidden cursor-pointer hover:bg-white transition-all group"
+                            className="pointer-events-auto bg-white/90 border border-slate-200/80 p-4 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.12)] flex items-start gap-3.5 min-w-[300px] max-w-sm relative overflow-hidden cursor-pointer hover:bg-white transition-all group"
                         >
                             <div className="absolute top-0 left-0 w-1.5 h-full bg-gradient-to-b from-purple-500 to-indigo-600" />
 

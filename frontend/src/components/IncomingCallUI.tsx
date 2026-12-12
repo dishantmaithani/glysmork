@@ -19,11 +19,10 @@ export default function IncomingCallUI() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="fixed inset-0 z-[10000] bg-white/80 backdrop-blur-3xl flex flex-col items-center justify-center overflow-hidden"
+                className="fixed inset-0 z-[10000] bg-white/80 flex flex-col items-center justify-center overflow-hidden"
             >
                 {/* Visual pulse effect for ringing */}
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <div className="w-[400px] h-[400px] bg-emerald-400/10 rounded-full blur-[100px] animate-pulse" />
                 </div>
 
                 <div className="relative z-10 flex flex-col items-center w-full max-w-md px-6 text-center">
