@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { fetchApi, getMediaUrl } from '@/lib/api';
+import { fetchApi } from '@/lib/api';
 import Header from '@/components/Header';
-import { MessageSquare, Clock, ArrowRight, User, Trash2, Users, UserCheck, UserPlus, X, Phone, Video, ArrowLeft } from 'lucide-react';
+import Avatar from '@/components/Avatar';
+import { MessageSquare, ArrowRight, X } from 'lucide-react';
 import { useNotification } from '@/components/NotificationProvider';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -90,69 +91,67 @@ export default function InboxPage() {
                 })
             });
             fetchFriends(username);
+            // the server clears the request's notification once it is answered
+            fetchNotifs(username);
         } catch (e) { console.error(e); }
     };
 
+    // A pending request shows under "Requests for you"; don't list it a second time as a message.
+    const requestSenders = new Set((friendsData.received || []).map(r => r.username));
+    const messageNotifs = chatNotifs.filter(n => !requestSenders.has(n.sender));
+    const hasNew = messageNotifs.length > 0 || requestSenders.size > 0;
+    // "kabir sent you a message!" -> "Sent you a message"
+    const describe = (n: { sender: string; message: string }) => {
+        if (n.message.includes('missed')) return 'You missed their call';
+        const text = n.message.replace(n.sender, '').replace(/!+$/, '').trim();
+        return text ? text.charAt(0).toUpperCase() + text.slice(1) : 'Sent you a message';
+    };
+
     return (
-        <main className="min-h-screen bg-[#fafaf9] text-slate-900 transition-colors duration-300 overflow-hidden">
+        <main className="min-h-screen bg-glysmork text-slate-900 selection:bg-teal-600/20">
 
             <Header />
 
-            <div className="relative z-10 w-full max-w-4xl mx-auto pt-40 pb-20 px-6">
-                <header className="mb-12">
-                    <button
-                        onClick={() => router.push('/dashboard')}
-                        className="flex items-center gap-2 text-xs font-sans text-[13px] font-medium text-gray-400 hover:text-slate-500 transition-colors mb-6 uppercase tracking-widest"
-                    >
-                        <ArrowLeft className="w-3 h-3" /> Back to Dashboard
-                    </button>
-                    <h1 className="text-4xl font-bold tracking-tight mb-2 italic">Notifications</h1>
-                    <div className="h-1 w-20 bg-gradient-to-r from-purple-500 to-indigo-600 mb-6" />
-                    <p className="font-sans text-[13px] font-medium text-sm text-slate-500 ">
-                        Recent activity and incoming message requests.
-                    </p>
+            <div className="relative z-10 w-full max-w-4xl mx-auto pt-24 pb-20 px-4 sm:px-6">
+                <header className="mb-8 rise">
+                    <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">Messages</h1>
+                    <p className="text-slate-600 mt-1">New messages, requests, and the people you can chat with.</p>
                 </header>
 
                 {loading ? (
-                    <div className="flex flex-col items-center justify-center py-20 opacity-30">
-                        <div className="w-10 h-10 border-2 border-t-purple-500 border-r-transparent border-b-purple-500 border-l-transparent rounded-full animate-spin mb-4" />
-                        <span className="font-sans text-[13px] font-medium text-xs uppercase tracking-widest">Checking Sync...</span>
+                    <div className="flex justify-center py-20">
+                        <div className="w-8 h-8 border-2 border-sand-300 border-t-teal-700 rounded-full animate-spin" aria-label="Loading your messages" />
                     </div>
                 ) : (
-                    <div className="space-y-12">
+                    <div className="space-y-10">
                         {/* Unread Messages (Notifications) */}
-                        {chatNotifs.length > 0 && (
-                            <section>
-                                <h2 className="text-xs font-sans text-[13px] font-medium text-purple-400 uppercase tracking-widest mb-6 border-b border-purple-500/20 pb-2">New Messages</h2>
+                        {messageNotifs.length > 0 && (
+                            <section className="fade-up">
+                                <h2 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                                    New for you
+                                    <span className="min-w-5 h-5 px-1.5 rounded-full bg-coral-700 text-white text-[11px] font-bold flex items-center justify-center">{messageNotifs.length}</span>
+                                </h2>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    {chatNotifs.map(n => (
-                                        <div key={n.id} className="p-4 bg-white/80 border border-purple-500/30 flex items-center justify-between shadow-[0_0_15px_rgba(168,85,247,0.1)]">
-                                            <div className="flex items-center gap-3">
-                                                <div className="w-10 h-10 rounded-full overflow-hidden bg-gradient-to-tr from-purple-600 to-indigo-600 border border-purple-400/50 shrink-0 flex items-center justify-center">
-                                                    {n.sender_profile_image ? (
-                                                        <img src={getMediaUrl(n.sender_profile_image)} alt={n.sender} className="w-full h-full object-cover" />
-                                                    ) : (
-                                                        <span className="font-black text-white">{n.sender.charAt(0).toUpperCase()}</span>
-                                                    )}
-                                                </div>
-                                                <div>
-                                                    <span className="font-bold text-slate-900  uppercase tracking-tight">{n.sender}</span>
-                                                    <p className="text-[10px] text-gray-400 font-sans text-[13px] font-medium italic">
-                                                        {n.message.includes('missed') ? 'Missed connection attempt' : 'Wants to communicate with you!'}
-                                                    </p>
+                                    {messageNotifs.map(n => (
+                                        <div key={n.id} className="p-4 bg-mint-100 border border-mint-200 rounded-2xl flex items-center justify-between gap-3">
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <Avatar name={n.sender} image={n.sender_profile_image} className="w-11 h-11 text-base" />
+                                                <div className="min-w-0">
+                                                    <span className="block font-semibold text-slate-900 truncate">{n.sender}</span>
+                                                    <p className="text-xs text-teal-800 truncate">{describe(n)}</p>
                                                 </div>
                                             </div>
-                                            <div className="flex gap-2">
+                                            <div className="flex items-center gap-1 shrink-0">
                                                 <Link
                                                     href={`/messages/${n.sender}`}
-                                                    className="px-3 py-1.5 bg-purple-500/20 text-purple-300 font-sans text-[13px] font-medium text-[10px] uppercase tracking-widest border border-slate-200 hover:bg-purple-500 hover:text-white transition-all"
+                                                    className="px-4 py-2 bg-teal-700 text-white text-sm font-semibold rounded-full hover:bg-teal-800 transition-colors"
                                                     onClick={async () => {
                                                         await fetchApi('/matchmaking/notifications/', {
                                                             method: 'POST', body: JSON.stringify({ ids: [n.id] })
                                                         });
                                                     }}
                                                 >
-                                                    Message
+                                                    Open
                                                 </Link>
                                                 <button
                                                     onClick={async () => {
@@ -161,10 +160,11 @@ export default function InboxPage() {
                                                         });
                                                         setChatNotifs(prev => prev.filter(x => x.id !== n.id));
                                                     }}
-                                                    className="px-2 py-1.5 bg-red-500/10 text-red-400 font-sans text-[13px] font-medium text-[10px] uppercase border border-red-500/30 hover:bg-red-500 hover:text-white transition-all shadow-sm"
+                                                    className="w-9 h-9 flex items-center justify-center rounded-full text-teal-800 hover:bg-white transition-colors"
                                                     title="Dismiss"
+                                                    aria-label={`Dismiss the notification from ${n.sender}`}
                                                 >
-                                                    <X className="w-3 h-3" />
+                                                    <X className="w-4 h-4" />
                                                 </button>
                                             </div>
                                         </div>
@@ -175,39 +175,34 @@ export default function InboxPage() {
 
                         {/* Friend Requests Section */}
                         {friendsData.received && friendsData.received.length > 0 && (
-                            <section>
-                                <h2 className="text-xs font-sans text-[13px] font-medium text-emerald-400 uppercase tracking-widest mb-6 border-b border-emerald-500/20 pb-2">Friend Requests</h2>
+                            <section className="fade-up">
+                                <h2 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                                    Requests for you
+                                    <span className="min-w-5 h-5 px-1.5 rounded-full bg-coral-700 text-white text-[11px] font-bold flex items-center justify-center">{friendsData.received.length}</span>
+                                </h2>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {friendsData.received.map(req => (
-                                        <div key={req.id} className="p-4 bg-white/80 border border-emerald-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-[0_0_15px_rgba(16,185,129,0.1)]">
-                                            <div className="flex items-center gap-3">
-                                                <div className="w-10 h-10 rounded-full overflow-hidden bg-gradient-to-tr from-emerald-500 to-teal-600 border border-emerald-400/50 shrink-0 flex items-center justify-center">
-                                                    {req.profile_image ? (
-                                                        <img src={getMediaUrl(req.profile_image)} alt={req.username} className="w-full h-full object-cover" />
-                                                    ) : (
-                                                        <span className="font-black text-white">{req.username.charAt(0).toUpperCase()}</span>
-                                                    )}
-                                                </div>
-                                                <div>
-                                                    <span className="font-bold text-slate-900 uppercase tracking-tight">{req.username}</span>
-                                                    <p className="text-[10px] text-gray-400 font-sans text-[13px] font-medium italic">
-                                                        Wants to be friends!
-                                                    </p>
-                                                </div>
-                                            </div>
-                                            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto mt-2 sm:mt-0">
+                                        <div key={req.id} className="p-4 bg-peach-100 border border-peach-200 rounded-2xl flex flex-wrap items-center justify-between gap-3">
+                                            <Link href={`/profile/${encodeURIComponent(req.username)}`} className="flex items-center gap-3 min-w-0 hover:opacity-80 transition-opacity">
+                                                <Avatar name={req.username} image={req.profile_image} className="w-11 h-11 text-base" />
+                                                <span className="min-w-0">
+                                                    <span className="block font-semibold text-slate-900 truncate">{req.username}</span>
+                                                    <span className="block text-xs text-coral-900">wants to connect</span>
+                                                </span>
+                                            </Link>
+                                            <div className="flex gap-2 shrink-0">
                                                 <button
                                                     onClick={() => handleFriendAction(req.username, 'accept')}
-                                                    className="w-full sm:w-auto justify-center px-4 py-2 sm:px-3 sm:py-1.5 bg-emerald-500/20 text-emerald-600 font-sans text-[13px] font-bold text-[10px] uppercase tracking-widest border border-emerald-200 hover:bg-emerald-500 hover:text-white transition-all flex items-center gap-1.5 rounded-lg"
+                                                    className="px-4 py-2 bg-coral-700 text-white text-sm font-semibold rounded-full hover:bg-coral-800 transition-colors"
                                                 >
-                                                    <UserCheck className="w-4 h-4 sm:w-3 sm:h-3" /> Accept
+                                                    Accept
                                                 </button>
+                                                {/* The server calls this action "decline"; the old "reject" was ignored, so the button did nothing. */}
                                                 <button
-                                                    onClick={() => handleFriendAction(req.username, 'reject')}
-                                                    className="w-full sm:w-auto justify-center px-4 py-2 sm:px-2 sm:py-1.5 bg-red-500/10 text-red-400 font-sans text-[13px] font-bold text-[10px] uppercase border border-red-500/30 hover:bg-red-500 hover:text-white transition-all shadow-sm flex items-center gap-1.5 rounded-lg"
-                                                    title="Reject"
+                                                    onClick={() => handleFriendAction(req.username, 'decline')}
+                                                    className="px-4 py-2 bg-white border border-peach-300 text-slate-700 text-sm font-medium rounded-full hover:border-coral-700 transition-colors"
                                                 >
-                                                    <X className="w-4 h-4 sm:w-3 sm:h-3" /> Reject
+                                                    Decline
                                                 </button>
                                             </div>
                                         </div>
@@ -216,19 +211,44 @@ export default function InboxPage() {
                             </section>
                         )}
 
-                        {/* Empty State */}
-                        {chatNotifs.length === 0 && (!friendsData.received || friendsData.received.length === 0) && (
-                            <div className="flex flex-col items-center justify-center py-20 bg-white/40 border border-dashed border-slate-200">
-                                <MessageSquare className="w-12 h-12 text-slate-200 mb-4" />
-                                <p className="text-sm font-sans text-[13px] font-medium text-slate-400 italic">No new notifications. You're all caught up!</p>
-                                <button 
-                                    onClick={() => router.push('/friends')}
-                                    className="mt-6 px-4 py-2 bg-slate-900 text-white text-[11px] uppercase tracking-widest font-bold hover:bg-slate-800 transition-all"
-                                >
-                                    View Friends List
-                                </button>
-                            </div>
-                        )}
+                        {/* People you can message */}
+                        <section className="fade-up fade-up-1">
+                            <h2 className="text-sm font-semibold text-slate-700 mb-3">Your chats</h2>
+                            {friendsData.friends.length === 0 ? (
+                                <div className="bg-white border border-dashed border-sand-300 rounded-3xl px-6 py-12 text-center">
+                                    <div className="w-14 h-14 rounded-2xl bg-mint-200 text-teal-800 flex items-center justify-center mx-auto mb-4">
+                                        <MessageSquare className="w-6 h-6" />
+                                    </div>
+                                    <h3 className="font-semibold text-slate-900 text-lg">{hasNew ? 'No chats yet' : 'Start your first chat'}</h3>
+                                    <p className="text-sm text-slate-600 mt-1 max-w-sm mx-auto">Find someone on Search and connect with them. Your chats will show up here.</p>
+                                    <Link href="/dashboard" className="inline-flex items-center gap-2 mt-5 px-5 py-2.5 bg-coral-700 text-white text-sm font-semibold rounded-full hover:bg-coral-800 transition-colors">
+                                        Find people <ArrowRight className="w-4 h-4" />
+                                    </Link>
+                                </div>
+                            ) : (
+                                <div className="bg-white border border-sand-200 rounded-3xl divide-y divide-sand-200 overflow-hidden">
+                                    {friendsData.friends.map(f => (
+                                        <Link
+                                            key={f.id}
+                                            href={`/messages/${f.username}`}
+                                            className="flex items-center gap-3 px-4 sm:px-5 py-3.5 hover:bg-mint-50 transition-colors group"
+                                        >
+                                            <span className="relative shrink-0">
+                                                <Avatar name={f.username} image={f.profile_image} className="w-11 h-11 text-base" />
+                                                {f.is_online && <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white" />}
+                                            </span>
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block font-semibold text-slate-900 truncate">{f.username}</span>
+                                                <span className={`block text-xs ${f.is_online ? 'text-green-700' : 'text-slate-500'}`}>{f.is_online ? 'Online now' : 'Offline'}</span>
+                                            </span>
+                                            <span className="text-sm font-medium text-teal-700 flex items-center gap-1 shrink-0">
+                                                Chat <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                                            </span>
+                                        </Link>
+                                    ))}
+                                </div>
+                            )}
+                        </section>
 
                     </div>
                 )}

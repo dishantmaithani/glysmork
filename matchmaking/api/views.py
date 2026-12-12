@@ -477,7 +477,8 @@ class JoinMatchmakingView(APIView):
                     "bio": p.bio,
                     "persona_image": p.persona_image_url,
                     "is_online": p.is_online(),
-                    "match_tags": ["matched_via_ast"],
+                    # (was the internal label "matched_via_ast", which the results page showed as a hashtag)
+                    "match_tags": [],
                     "expertise": p.expertise_areas[:3] if p.expertise_areas else [],
                     "interests": p.interests[:3] if p.interests else []
                 })
@@ -640,6 +641,7 @@ class FriendshipActionView(APIView):
                 apply_trust_event(user.id, 'friendship_accepted', 0, f"Started friendship with {target_user.username}")
                 apply_trust_event(target_user.id, 'friendship_accepted', 0, f"Started friendship with {user.username}")
 
+                self._clear_request_notifications(user, target_user)
                 return Response({"status": "accepted"})
             except Exception as e:
                 print(f"DEBUG: Friendship Accept Error: {e}")
@@ -651,6 +653,7 @@ class FriendshipActionView(APIView):
                     Q(from_user=user, to_user=target_user) | 
                     Q(from_user=target_user, to_user=user)
                 ).delete()
+                self._clear_request_notifications(user, target_user)
                 return Response({"status": "cleared"})
             except Exception as e:
                 print(f"DEBUG: Friendship Decline Error: {e}")
@@ -668,6 +671,20 @@ class FriendshipActionView(APIView):
                 return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         return Response({"error": "Invalid action"}, status=status.HTTP_400_BAD_REQUEST)
+
+    @staticmethod
+    def _clear_request_notifications(user, other):
+        """Once a connect request is answered (or cancelled), its "wants to connect with you"
+        notification is no longer news. Before, it stayed unread and kept showing as a
+        new message, even after the two people were already connected."""
+        try:
+            from matchmaking.models import ChatNotification
+            ChatNotification.objects.filter(
+                Q(sender=other, receiver=user) | Q(sender=user, receiver=other),
+                is_read=False, message__endswith='wants to connect with you',
+            ).update(is_read=True)
+        except Exception as e:
+            print(f"DEBUG: could not clear request notifications: {e}")
 
     def get(self, request):
         user = self._resolve_user(request)

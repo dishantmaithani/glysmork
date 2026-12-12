@@ -5,9 +5,9 @@
   /* Light gray/white */
   --foreground: #0f172a;
   /* Dark slate */
-  --accent: #9333ea;
+  --accent: #0f766e;
   /* Vibrant purple */
-  --accent-light: #a855f7;
+  --accent-light: #0d9488;
   --glass: rgba(255, 255, 255, 0.6);
   --glass-border: rgba(0, 0, 0, 0.08);
   --gradient-1: rgba(168, 85, 247, 0.1);
@@ -53,11 +53,9 @@ body {
 
 /* Premium Glassmorphism Utilities */
 .glass-panel {
-  background: var(--glass);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--glass-border);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  background: #ffffff;
+  border: 1px solid #ebe4d6;
+  box-shadow: 0 10px 24px -16px rgba(19, 78, 74, 0.3);
   border-radius: 1rem;
 }
 
@@ -155,4 +153,99 @@ body {
 
 .animate-float {
   animation: float 6s ease-in-out infinite;
+}
+
+/* ── Glysmork palette: mint, peach and cream ──────────────────────────────────
+   Named colours so pages can write bg-mint-200, text-coral-700, border-sand-200. */
+@theme {
+  --color-cream: #f6f1e7;
+  --color-sand-100: #f3eee3;
+  --color-sand-200: #ebe4d6;
+  --color-sand-300: #dccfb8;
+  --color-mint-50: #f0f9f5;
+  --color-mint-100: #e3f3ed;
+  --color-mint-200: #cdebe1;
+  --color-mint-300: #a9d8ca;
+  --color-mint-400: #7ccdb8;
+  --color-peach-50: #fef4ec;
+  --color-peach-100: #fde9dc;
+  --color-peach-200: #fbd9c3;
+  --color-peach-300: #f9bf9c;
+  --color-peach-400: #f7a072;
+  --color-coral-500: #f0764f;
+  --color-coral-600: #e4572e;
+  --color-coral-700: #cc4b24;
+  --color-coral-800: #b5411c;
+  --color-coral-900: #7c2d12;
+}
+
+/* ── Glysmork look: colour without the cost ───────────────────────────────────
+   Static gradients are drawn once (cheap on phones). Animations below run once
+   or only on hover, and only move, fade or reveal small things. */
+.bg-glysmork {
+  background-color: #f6f1e7;
+  background-image: linear-gradient(135deg, #dcedec 0%, #f6f1e7 42%, #f6f1e7 60%, #fadac0 100%);
+}
+
+.hero-glysmork, .band-glysmork {
+  background-color: #cdebe1;
+  background-image: linear-gradient(120deg, #b9e3d5 0%, #d6efe4 48%, #f9d2b6 100%);
+}
+.hero-glysmork {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 18px 40px -26px rgba(19, 78, 74, 0.5);
+}
+
+/* A peach highlighter stroke behind a few words */
+.marker-peach {
+  background-image: linear-gradient(transparent 58%, #f9c7a7 58%, #f9c7a7 92%, transparent 92%);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding: 0 0.12em;
+  margin: 0 -0.12em;
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.fade-up { animation: fade-up 0.4s ease-out backwards; }
+/* For the main heading area of a page: it slides up but is visible from the first
+   moment (a fade from invisible would make the page's main content appear later). */
+@keyframes rise {
+  from { transform: translateY(10px); }
+  to { transform: none; }
+}
+.rise { animation: rise 0.4s ease-out backwards; }
+.fade-up-1 { animation-delay: 0.05s; }
+.fade-up-2 { animation-delay: 0.1s; }
+.fade-up-3 { animation-delay: 0.15s; }
+
+.lift {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px -14px rgba(19, 78, 74, 0.28);
+}
+
+/* Example text that writes itself in, like typing (no script work per letter) */
+@keyframes type-reveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+.type-reveal { animation: type-reveal 0.9s steps(26, end) both; }
+
+/* A slow, soft "alive" pulse for the online dot */
+@keyframes soft-ping {
+  0% { transform: scale(1); opacity: 0.55; }
+  70%, 100% { transform: scale(2.4); opacity: 0; }
+}
+.soft-ping { animation: soft-ping 2.4s ease-out infinite; }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-up, .rise, .type-reveal, .soft-ping { animation: none; }
+  .lift, .lift:hover { transition: none; transform: none; }
 }

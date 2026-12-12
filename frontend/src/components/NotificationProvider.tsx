@@ -265,37 +265,38 @@ export default function NotificationProvider({ children }: { children: React.Rea
             {children}
 
             {/* Global Consolidated Toasts */}
-            <div className="fixed top-20 right-6 z-[9999] flex flex-col gap-3 pointer-events-none">
+            <div className="fixed top-20 right-4 sm:right-6 z-[9999] flex flex-col gap-3 pointer-events-none">
                 <AnimatePresence>
-                    {notifications.map((notif) => (
+                    {notifications.slice(-3).map((notif) => (
                         <motion.div
                             key={notif.sender}
-                            initial={{ opacity: 0, y: -20, scale: 0.9, filter: 'blur(10px)' }}
-                            animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-                            exit={{ opacity: 0, scale: 0.95, filter: 'blur(10px)' }}
+                            initial={{ opacity: 0, y: -12 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -8 }}
+                            transition={{ duration: 0.18 }}
                             onClick={() => {
                                 window.location.href = `/messages/${encodeURIComponent(notif.sender)}`;
                                 setNotifications(prev => prev.filter(n => n.sender !== notif.sender));
                             }}
-                            className="pointer-events-auto bg-white/90 backdrop-blur-xl border border-slate-200/80 p-4 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.12)] flex items-start gap-3.5 min-w-[300px] max-w-sm relative overflow-hidden cursor-pointer hover:bg-white transition-all group"
+                            className="pointer-events-auto bg-white border border-sand-200 p-4 rounded-2xl shadow-[0_18px_40px_-18px_rgba(19,78,74,0.35)] flex items-start gap-3.5 w-[calc(100vw-2rem)] max-w-sm relative overflow-hidden cursor-pointer hover:border-mint-300 transition-colors group"
                         >
-                            <div className="absolute top-0 left-0 w-1.5 h-full bg-gradient-to-b from-purple-500 to-indigo-600" />
+                            <div className="absolute top-0 left-0 w-1.5 h-full bg-coral-600" />
 
-                            <div className="w-10 h-10 rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-600 flex-shrink-0 border border-purple-500/20 group-hover:scale-105 transition-transform">
+                            <div className="w-10 h-10 rounded-xl bg-mint-200 flex items-center justify-center text-teal-800 flex-shrink-0">
                                 <MessageSquare className="w-5 h-5" />
                             </div>
 
                             <div className="flex-1 min-w-0 pt-0.5">
                                 <div className="flex items-center gap-2 mb-0.5">
-                                    <span className="text-[10px] font-bold text-purple-600 uppercase tracking-wider">
+                                    <span className="text-[10px] font-bold text-teal-700 uppercase tracking-wider">
                                         {notif.type || 'Message'}
                                     </span>
                                     {notif.count > 1 && (
-                                        <span className="bg-purple-100 text-purple-700 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                                        <span className="bg-mint-100 text-teal-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
                                             {notif.count} new
                                         </span>
                                     )}
-                                    <span className="text-[10px] text-slate-400 font-medium ml-auto">Just now</span>
+                                    <span className="text-[10px] text-slate-500 font-medium ml-auto">Just now</span>
                                 </div>
                                 <h4 className="text-slate-900 font-bold text-sm mb-0.5 truncate">{notif.sender}</h4>
                                 <p className="text-slate-600 text-xs line-clamp-2 leading-snug font-medium">

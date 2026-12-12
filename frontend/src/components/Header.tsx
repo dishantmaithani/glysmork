@@ -58,142 +58,112 @@ export default function Header() {
     };
 
     return (
-        <header className="fixed top-0 left-0 right-0 px-3 sm:px-6 md:px-12 py-3 md:py-5 z-50 flex justify-between items-center bg-white/60 backdrop-blur-2xl border-b border-white/80 shadow-[0_5px_20px_rgba(0,0,0,0.02)] transition-all">
+        <header className="fixed top-0 left-0 right-0 h-16 px-4 sm:px-6 z-50 flex justify-between items-center bg-white/95 border-b border-sand-200">
             {/* Logo */}
             <div>
                 <Link href="/dashboard" className="flex items-center gap-1.5 md:gap-2 group transition-opacity hover:opacity-80">
-                    <span className="font-bold text-[20px] md:text-[24px] text-slate-800 tracking-tight">Glysmork</span>
-                    <Network className="text-slate-500 w-4 h-4 md:w-5 md:h-5 group-hover:rotate-12 transition-transform duration-300" />
+                    <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-teal-500 to-teal-700 flex items-center justify-center shadow-sm"><Network className="text-white w-4 h-4" /></span>
+                    <span className="font-bold text-[20px] text-slate-900 tracking-tight">Glysmork</span>
                 </Link>
             </div>
 
             {/* Nav */}
             <nav className="flex items-center gap-2">
-                <AnimatePresence mode="wait">
                     {username ? (
                         <>
                             {/* Mobile Toggles */}
                             <div className="flex md:hidden items-center gap-2">
                                 <Link
                                     href="/messages"
-                                    className="w-10 h-10 flex items-center justify-center rounded-full bg-white/80 border border-slate-200/60 hover:bg-slate-50 transition-all text-slate-500 relative shrink-0 shadow-sm"
+                                    aria-label="Messages"
+                                    className="w-10 h-10 flex items-center justify-center rounded-full bg-white border border-sand-200 hover:bg-sand-100 transition-colors text-slate-600 relative shrink-0"
                                 >
                                     <Mail size={18} />
                                     {unreadCount > 0 && (
-                                        <div className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-rose-500 border-2 border-white rounded-full flex items-center justify-center">
-                                            <span className="text-[7px] font-bold text-white leading-none">{unreadCount > 9 ? '9+' : unreadCount}</span>
-                                        </div>
+                                        <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-coral-700 border-2 border-white rounded-full flex items-center justify-center text-[10px] font-bold text-white leading-none">
+                                            {unreadCount > 9 ? '9+' : unreadCount}
+                                        </span>
                                     )}
                                 </Link>
                                 <button
                                     onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                                    className="w-10 h-10 flex items-center justify-center rounded-full bg-white/80 border border-slate-200/60 transition-all text-slate-500 shrink-0 shadow-sm"
+                                    className="w-10 h-10 flex items-center justify-center rounded-full bg-white border border-sand-200 transition-colors text-slate-600 shrink-0"
                                     title="Menu"
+                                    aria-label="Menu"
+                                    aria-expanded={isMobileMenuOpen}
                                 >
                                     {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
                                 </button>
                             </div>
 
-                            {/* Desktop Nav */}
-                            <motion.div
-                                initial={{ opacity: 0, x: 20 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                className="hidden md:flex items-center gap-2.5"
-                            >
-                                <Link
-                                    href="/friends"
-                                    title="Your Connections"
-                                    className="w-10 h-10 flex items-center justify-center rounded-full bg-white/80 border border-slate-200/60 hover:bg-slate-50 transition-all text-slate-500 hover:text-slate-800 shadow-sm shrink-0"
-                                >
-                                    <Users size={18} />
-                                </Link>
-                                <Link
-                                    href="/messages"
-                                    title="Direct Messages"
-                                    className="w-10 h-10 flex items-center justify-center rounded-full bg-white/80 border border-slate-200/60 hover:bg-slate-50 transition-all text-slate-500 hover:text-slate-800 shadow-sm relative shrink-0"
-                                >
-                                    <Mail size={18} />
-                                    <AnimatePresence>
-                                        {unreadCount > 0 && (
-                                            <motion.div
-                                                initial={{ scale: 0 }}
-                                                animate={{ scale: 1 }}
-                                                exit={{ scale: 0 }}
-                                                className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 bg-rose-500 border-2 border-white rounded-full flex items-center justify-center"
-                                            >
-                                                <span className="text-[7px] font-bold text-white leading-none">
-                                                    {unreadCount > 9 ? '9+' : unreadCount}
-                                                </span>
-                                            </motion.div>
+                            {/* Desktop Nav — labelled links instead of bare icons */}
+                            <div className="hidden md:flex items-center gap-1 text-sm">
+                                {[
+                                    { href: '/dashboard', label: 'Search' },
+                                    { href: '/friends', label: 'Connections' },
+                                    { href: '/messages', label: 'Messages', badge: unreadCount },
+                                    { href: '/wallet', label: 'Plan' },
+                                ].map(l => (
+                                    <Link
+                                        key={l.href}
+                                        href={l.href}
+                                        className={`relative px-3 py-2 rounded-lg font-medium transition-colors ${pathname === l.href ? 'text-teal-800 bg-mint-100' : 'text-slate-600 hover:text-slate-900 hover:bg-sand-100'}`}
+                                    >
+                                        {l.label}
+                                        {!!l.badge && l.badge > 0 && (
+                                            <span className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-coral-700 text-white text-[10px] font-bold align-middle">
+                                                {l.badge > 9 ? '9+' : l.badge}
+                                            </span>
                                         )}
-                                    </AnimatePresence>
-                                </Link>
-                                <Link
-                                    href="/analytics"
-                                    title="Analytics"
-                                    className="w-10 h-10 flex items-center justify-center rounded-full bg-white/80 border border-slate-200/60 hover:bg-slate-50 transition-all text-slate-500 hover:text-slate-800 shadow-sm shrink-0"
-                                >
-                                    <BarChart3 size={18} />
-                                </Link>
-                                <Link
-                                    href="/wallet"
-                                    title="Subscription & Gems"
-                                    className={`w-10 h-10 flex items-center justify-center rounded-full border transition-all shadow-sm shrink-0 ${
-                                        pathname === '/wallet'
-                                            ? 'bg-sky-50 border-sky-200 text-sky-600'
-                                            : 'bg-white/80 border-slate-200/60 hover:bg-sky-50 hover:border-sky-200 text-slate-400 hover:text-sky-500'
-                                    }`}
-                                >
-                                    <Gem size={17} />
-                                </Link>
+                                    </Link>
+                                ))}
                                 <Link
                                     href="/profile"
-                                    title="Profile"
-                                    className="flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-white/80 border border-slate-200/60 hover:bg-slate-50 transition-all shadow-sm"
+                                    title={onlineStatus ? 'Connected' : 'Reconnecting…'}
+                                    className={`ml-2 flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full border transition-colors ${pathname === '/profile' ? 'border-slate-400' : 'border-slate-200 hover:border-slate-400'}`}
                                 >
-                                    <div
-                                        className={`w-2.5 h-2.5 rounded-full shadow-inner ${onlineStatus ? 'bg-green-500' : 'bg-amber-400 animate-pulse'}`}
-                                        title={onlineStatus ? 'Connected' : 'Disconnected'}
-                                    />
-                                    <span className="text-[14px] font-semibold text-slate-700">{username}</span>
-                                    <User size={15} className="text-slate-400" />
+                                    <span className="w-7 h-7 rounded-full bg-peach-200 text-coral-900 text-xs font-semibold flex items-center justify-center uppercase">
+                                        {username.slice(0, 1)}
+                                    </span>
+                                    <span className="font-medium text-slate-700 max-w-[140px] truncate">{username}</span>
+                                    <span className={`w-2 h-2 rounded-full ${onlineStatus ? 'bg-green-500' : 'bg-amber-400'}`} />
                                 </Link>
                                 <button
                                     onClick={handleLogout}
-                                    className="w-10 h-10 flex items-center justify-center rounded-full bg-white/80 border border-slate-200/60 hover:bg-rose-50 hover:border-rose-200 transition-all text-slate-500 hover:text-rose-500 shadow-sm shrink-0"
+                                    className="w-9 h-9 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-colors"
                                     title="Sign out"
+                                    aria-label="Sign out"
                                 >
-                                    <LogOut size={18} />
+                                    <LogOut size={17} />
                                 </button>
-                            </motion.div>
+                            </div>
                         </>
                     ) : (
-                        <motion.div
-                            initial={{ opacity: 0, x: 20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            className="flex items-center gap-3"
-                        >
+                        <div className="flex items-center gap-3">
                             <Link
                                 href="/login"
-                                className="px-6 py-2.5 rounded-full bg-slate-900 text-white hover:bg-slate-800 border border-slate-800 transition-all font-semibold text-[14px] flex items-center gap-2 shadow-md hover:shadow-lg hover:-translate-y-0.5"
+                                className="px-5 py-2 rounded-full bg-slate-900 text-white hover:bg-slate-800 transition-colors font-semibold text-sm flex items-center gap-2"
                             >
                                 <User size={16} />
                                 Sign In
                             </Link>
-                        </motion.div>
+                        </div>
                     )}
-                </AnimatePresence>
             </nav>
 
             {/* Mobile Dropdown Menu */}
             <AnimatePresence>
                 {username && isMobileMenuOpen && (
                     <motion.div
-                        initial={{ opacity: 0, y: -10, scaleY: 0.95 }}
-                        animate={{ opacity: 1, y: 0, scaleY: 1 }}
-                        exit={{ opacity: 0, y: -10, scaleY: 0.95 }}
-                        className="absolute top-full left-0 right-0 bg-white/95 backdrop-blur-xl border-b border-slate-200 shadow-xl md:hidden flex flex-col p-4 gap-2 z-40 origin-top"
+                        initial={{ opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{ duration: 0.12 }}
+                        className="absolute top-full left-0 right-0 bg-white border-b border-slate-200 shadow-lg md:hidden flex flex-col p-3 gap-1 z-40 origin-top"
                     >
+                        <Link href="/dashboard" className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-slate-50 text-slate-700 font-medium border border-transparent hover:border-slate-100 transition-all">
+                            <Network size={18} className="text-slate-400" /> Search
+                        </Link>
                         <Link href="/profile" className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-slate-50 text-slate-700 font-medium border border-transparent hover:border-slate-100 transition-all">
                             <User size={18} className="text-slate-400" /> Profile
                         </Link>
@@ -201,7 +171,7 @@ export default function Header() {
                             <Users size={18} className="text-slate-400" /> Connections
                         </Link>
                         <Link href="/wallet" className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-slate-50 text-slate-700 font-medium border border-transparent hover:border-slate-100 transition-all">
-                            <Gem size={18} className="text-slate-400" /> Wallet & Gems
+                            <Gem size={18} className="text-slate-400" /> Plan
                         </Link>
                         <Link href="/analytics" className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-slate-50 text-slate-700 font-medium border border-transparent hover:border-slate-100 transition-all">
                             <BarChart3 size={18} className="text-slate-400" /> Analytics

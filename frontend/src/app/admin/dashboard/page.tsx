@@ -92,7 +92,7 @@ export default function AdminDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
                     {/* Retention Card */}
                     <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl relative overflow-hidden group">
-                        <Users className="w-6 h-6 text-sky-400 mb-4" />
+                        <Users className="w-6 h-6 text-teal-400 mb-4" />
                         <h3 className="text-sm font-bold uppercase tracking-widest text-slate-500 mb-6">Retention Funnel</h3>
                         <div className="flex justify-between items-end border-b border-slate-800 pb-4 mb-4">
                             <span className="text-slate-400">Day 1</span>
@@ -100,7 +100,7 @@ export default function AdminDashboard() {
                         </div>
                         <div className="flex justify-between items-end">
                             <span className="text-slate-400">Day 7</span>
-                            <span className="text-2xl font-black text-sky-400">{data.retention.day_7}</span>
+                            <span className="text-2xl font-black text-teal-400">{data.retention.day_7}</span>
                         </div>
                     </div>
 
@@ -124,7 +124,7 @@ export default function AdminDashboard() {
 
                     {/* Engagement Quality */}
                     <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl lg:col-span-2">
-                        <MessageSquare className="w-6 h-6 text-violet-400 mb-4" />
+                        <MessageSquare className="w-6 h-6 text-teal-400 mb-4" />
                         <h3 className="text-sm font-bold uppercase tracking-widest text-slate-500 mb-6">Matchmaking Quality</h3>
                         <div className="grid grid-cols-3 gap-4">
                             <div>
@@ -136,8 +136,8 @@ export default function AdminDashboard() {
                                 <p className="text-3xl font-black text-white">{data.engagement.total_messages}</p>
                             </div>
                             <div>
-                                <p className="text-slate-500 text-xs mb-1 uppercase tracking-wide text-violet-300">Qualifying Sessions</p>
-                                <p className="text-3xl font-black text-violet-400">{data.engagement.qualifying_sessions}</p>
+                                <p className="text-slate-500 text-xs mb-1 uppercase tracking-wide text-teal-300">Qualifying Sessions</p>
+                                <p className="text-3xl font-black text-teal-400">{data.engagement.qualifying_sessions}</p>
                             </div>
                         </div>
                         <div className="mt-6 pt-4 border-t border-slate-800">
@@ -150,12 +150,12 @@ export default function AdminDashboard() {
 
                 {/* AI Engine Health Card */}
                 <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl mb-8 relative overflow-hidden">
-                    <div className="absolute -right-10 -top-10 text-cyan-500/10 pointer-events-none">
+                    <div className="absolute -right-10 -top-10 text-teal-500/10 pointer-events-none">
                         <Brain className="w-64 h-64" />
                     </div>
                     <div className="flex items-center gap-3 mb-6">
-                        <Brain className="w-6 h-6 text-cyan-400" />
-                        <h3 className="text-sm font-bold uppercase tracking-widest text-cyan-400">AI Engine Health</h3>
+                        <Brain className="w-6 h-6 text-teal-400" />
+                        <h3 className="text-sm font-bold uppercase tracking-widest text-teal-400">AI Engine Health</h3>
                         <span className={`ml-auto text-xs font-bold px-3 py-1 rounded-full ${me.gemini_key_configured ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`}>
                             {me.gemini_key_configured ? '● ONLINE' : '● OFFLINE'}
                         </span>
@@ -178,7 +178,7 @@ export default function AdminDashboard() {
                         </div>
                         <div>
                             <p className="text-slate-500 text-xs mb-1 uppercase tracking-wide">Matches Returned</p>
-                            <p className="text-3xl font-black text-cyan-400">{me.matches_returned}</p>
+                            <p className="text-3xl font-black text-teal-400">{me.matches_returned}</p>
                         </div>
                     </div>
 
@@ -212,7 +212,7 @@ export default function AdminDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
                     {/* Searches Breakdown */}
                     <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl">
-                        <Search className="w-6 h-6 text-indigo-400 mb-4" />
+                        <Search className="w-6 h-6 text-teal-400 mb-4" />
                         <h3 className="text-sm font-bold uppercase tracking-widest text-slate-500 mb-6">Today's Search Usage</h3>
                         <div className="space-y-4">
                             <div className="flex justify-between items-end border-b border-slate-800 pb-2">
@@ -232,7 +232,7 @@ export default function AdminDashboard() {
 
                     {/* Subscriptions & Onboarding */}
                     <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl">
-                        <TrendingUp className="w-6 h-6 text-fuchsia-400 mb-4" />
+                        <TrendingUp className="w-6 h-6 text-teal-400 mb-4" />
                         <h3 className="text-sm font-bold uppercase tracking-widest text-slate-500 mb-6">User Milestones & Plans</h3>
                         <div className="flex justify-between items-end border-b border-slate-800 pb-4 mb-4">
                             <span className="text-slate-400">Onboarding Completed</span>

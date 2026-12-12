@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { fetchApi } from '@/lib/api';
-import { Crown, Sparkles, Gem, ShieldCheck, Zap, AlertCircle, ChevronLeft } from 'lucide-react';
+import { Sparkles, ShieldCheck, Zap } from 'lucide-react';
+import Header from '@/components/Header';
 
 const PLANS = [
     { id: 6, name: '1 Day Test', duration: 1, price: 9, discount: 'For Testing' },
@@ -78,7 +79,7 @@ export default function WalletPage() {
                     name: "Glysmork User",
                 },
                 theme: {
-                    color: "#0f172a"
+                    color: "#0f766e"
                 }
             };
 
@@ -97,70 +98,67 @@ export default function WalletPage() {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 pt-8 pb-24 px-4 bg-[url('/noise.png')]">
-            <div className="max-w-4xl mx-auto space-y-12">
-                
-                {/* Navigation */}
-                <nav className="flex items-center">
-                    <button 
-                        onClick={() => router.push('/dashboard')}
-                        className="flex items-center gap-2 text-slate-500 hover:text-slate-900 transition-colors group"
-                    >
-                        <ChevronLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
-                        <span className="text-sm font-bold uppercase tracking-widest">Dashboard</span>
-                    </button>
-                </nav>
-                
+        <div className="min-h-screen bg-glysmork text-slate-900 selection:bg-teal-600/20">
+            <Header />
+            <div className="max-w-4xl mx-auto pt-24 pb-24 px-4 sm:px-6">
+
                 {/* Header */}
-                <div className="text-center space-y-4">
-                    <h1 className="text-4xl md:text-5xl font-black text-slate-900 tracking-tight">Upgrade Your Connection Engine</h1>
-                    <p className="text-slate-500 max-w-xl mx-auto text-sm md:text-base font-medium">
-                        Everyone gets <strong className="text-slate-800">50 Smart Searches</strong> per day and <strong className="text-slate-800">unlimited Roulette Matches</strong>. Subscribing raises Profile Matches to 100 per day.
+                <div className="text-center mb-10 rise">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-mint-300 text-teal-800 text-xs font-medium mb-5">
+                        <Sparkles className="w-3.5 h-3.5" />
+                        Glysmork Pro
+                    </div>
+                    <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight">
+                        Meet more of the <span className="marker-peach text-teal-900">right people</span>
+                    </h1>
+                    <p className="text-slate-600 max-w-xl mx-auto mt-4 text-base sm:text-lg leading-relaxed">
+                        Everyone gets 50 Smart Searches a day and unlimited Roulette matches. A plan raises your Profile matches from 4 to 100 a day.
                     </p>
                 </div>
 
                 {/* Subscriptions */}
-                <section>
-                    <div className="flex items-center gap-3 mb-8">
-                        <Crown className="w-6 h-6 text-indigo-500" />
-                        <h2 className="text-2xl font-bold tracking-tight text-slate-800">Premium Plans</h2>
-                    </div>
-                    
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+                <section className="fade-up fade-up-1">
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                         {PLANS.map((plan) => (
-                            <div 
+                            <div
                                 key={plan.id}
-                                className={`relative flex flex-col p-6 rounded-3xl border transition-all ${plan.recommended ? 'bg-slate-900 text-white shadow-xl scale-105 border-slate-900 z-10' : 'bg-white text-slate-800 border-slate-200 hover:border-slate-300'}`}
+                                className={`lift relative flex flex-col p-5 sm:p-6 rounded-3xl border bg-white ${plan.recommended ? 'border-coral-700 shadow-[0_18px_40px_-24px_rgba(204,75,36,0.5)]' : 'border-sand-200'}`}
                             >
                                 {plan.recommended && (
-                                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-amber-400 to-orange-500 px-3 py-0.5 rounded-full text-[10px] uppercase font-black tracking-widest text-white shadow-sm flex items-center gap-1 w-max">
-                                        <Sparkles className="w-3 h-3" /> Best Value
+                                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-coral-700 px-3 py-1 rounded-full text-[11px] font-semibold text-white flex items-center gap-1 w-max">
+                                        <Sparkles className="w-3 h-3" /> Best value
                                     </div>
                                 )}
-                                <h3 className={`text-lg font-bold ${plan.recommended ? 'text-slate-200' : 'text-slate-500'} uppercase tracking-tight`}>{plan.name}</h3>
-                                <div className="mt-4 mb-2 flex items-baseline gap-1">
-                                    <span className="text-3xl font-black">₹{plan.price}</span>
+                                <h2 className="text-sm font-semibold text-slate-600">{plan.name}</h2>
+                                <div className="mt-2 flex items-baseline gap-1">
+                                    <span className="text-3xl font-semibold tracking-tight">₹{plan.price}</span>
                                 </div>
-                                {plan.discount && (
-                                    <div className={`text-xs font-bold mb-6 ${plan.recommended ? 'text-amber-400' : 'text-green-600'}`}>
-                                        {plan.discount}
-                                    </div>
-                                )}
-                                
-                                <button 
+                                <div className="text-xs font-medium text-teal-700 mt-1 mb-5 min-h-4">
+                                    {plan.discount}
+                                </div>
+
+                                <button
                                     onClick={() => handlePayment('subscription', plan.id)}
                                     disabled={loading}
-                                    className={`mt-auto py-3 rounded-xl font-bold text-sm transition-transform active:scale-95 ${plan.recommended ? 'bg-white text-slate-900 hover:bg-slate-100' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'}`}
+                                    className={`mt-auto py-3 rounded-xl font-semibold text-sm transition-colors active:scale-[0.98] disabled:opacity-50 ${plan.recommended ? 'bg-coral-700 text-white hover:bg-coral-800' : 'bg-teal-900 text-white hover:bg-teal-800'}`}
                                 >
-                                    Select Plan
+                                    Choose plan
                                 </button>
                             </div>
                         ))}
                     </div>
+
+                    <div className="mt-10 flex flex-wrap justify-center gap-x-8 gap-y-3 text-slate-600 text-sm">
+                        <div className="flex items-center gap-2">
+                            <ShieldCheck className="w-4 h-4 text-teal-700" />
+                            Secure payment by Razorpay
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Zap className="w-4 h-4 text-teal-700" />
+                            Starts right after payment
+                        </div>
+                    </div>
                 </section>
-
-
-
             </div>
         </div>
     );

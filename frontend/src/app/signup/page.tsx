@@ -193,17 +193,15 @@ export default function SignUp() {
 
     return (
         <GoogleOAuthProvider clientId={googleClientId}>
-            <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-gradient-to-br from-[#dcedec] via-[#f5f3ed] to-[#fadac0] text-slate-900 p-4 font-sans">
+            <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-glysmork text-slate-900 p-4 font-sans">
                 
                 {/* Ambient Background Glows */}
-                <div className="absolute top-[10%] left-[20%] w-[600px] h-[600px] bg-white/60 blur-[150px] rounded-full mix-blend-overlay pointer-events-none" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-cyan-100/50 blur-[120px] rounded-full mix-blend-overlay pointer-events-none" />
 
                 <motion.div
                     initial={{ opacity: 0, y: 30 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.8, ease: "easeOut" }}
-                    className="w-full max-w-xl p-6 sm:p-10 relative z-20 bg-white/70 backdrop-blur-2xl border border-white/80 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] rounded-[32px]"
+                    className="w-full max-w-xl p-6 sm:p-10 relative z-20 bg-white/70 border border-white/80 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] rounded-[32px]"
                 >
                     <AnimatePresence mode="wait">
                         {step === 1 ? (

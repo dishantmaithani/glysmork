@@ -39,6 +39,28 @@ const onboardingHeaders = (): Record<string, string> => {
 };
 const API_BASE = getApiBaseUrl();
 
+/**
+ * The GLYSMORK heading, with one letter lit up at a time. It keeps its own timer,
+ * so only these eight letters redraw each second (before, the whole quiz page did).
+ */
+function BrandLetters() {
+    const [activeIndex, setActiveIndex] = useState(0);
+    useEffect(() => {
+        const interval = setInterval(() => setActiveIndex(p => (p + 1) % 8), 1000);
+        return () => clearInterval(interval);
+    }, []);
+    return (
+        <h1 className="text-3xl font-black tracking-[0.3em] flex gap-1.5 mb-8" aria-label="Glysmork">
+            {['G', 'L', 'Y', 'S', 'M', 'O', 'R', 'K'].map((l, i) => (
+                <span key={i} aria-hidden className={`transition-all duration-500 inline-block ${i === activeIndex
+                        ? 'text-teal-700 scale-125 -translate-y-1'
+                        : 'text-slate-400'
+                    }`}>{l}</span>
+            ))}
+        </h1>
+    );
+}
+
 export default function OnboardingChat() {
     const [messages, setMessages] = useState<Message[]>([]);
     const [input, setInput] = useState('');
@@ -47,17 +69,10 @@ export default function OnboardingChat() {
     const [inCrisis, setInCrisis] = useState(false);
     const [finalQuestion, setFinalQuestion] = useState<string | null>(null);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
-    const [activeIndex, setActiveIndex] = useState(0);
     const [capDetected, setCapDetected] = useState<string | null>(null);
     const bottomRef = useRef<HTMLDivElement | null>(null);
     const didInit = useRef(false); // prevent React StrictMode double-call
     const router = useRouter();
-
-    // GLYSMORK letter animation
-    useEffect(() => {
-        const interval = setInterval(() => setActiveIndex(p => (p + 1) % 8), 1000);
-        return () => clearInterval(interval);
-    }, []);
 
     // Auto-scroll
     useEffect(() => {
@@ -231,17 +246,15 @@ export default function OnboardingChat() {
 
     return (
         <div
-            className="fixed inset-0 flex flex-col items-center justify-between overflow-hidden bg-gradient-to-br from-[#dcedec] via-[#f5f3ed] to-[#fadac0] text-slate-900 font-sans"
+            className="fixed inset-0 flex flex-col items-center justify-between overflow-hidden bg-glysmork text-slate-900 font-sans"
         >
             {/* Ambient Background Glows */}
-            <div className="absolute top-[10%] left-[20%] w-[600px] h-[600px] bg-white/60 blur-[150px] rounded-full mix-blend-overlay pointer-events-none" />
-            <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-cyan-100/50 blur-[120px] rounded-full mix-blend-overlay pointer-events-none" />
 
             {/* Back Button (Fixed relative to the viewport, safely below mobile notch) */}
-            <div className="absolute top-20 left-4 md:top-24 md:left-12 z-[100]">
+            <div className="absolute top-4 left-4 md:top-8 md:left-8 z-[100]">
                 <button 
                     onClick={() => router.push('/dashboard')}
-                    className="flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors group px-4 py-2 bg-white/70 backdrop-blur-md rounded-full shadow-sm border border-white/80 cursor-pointer"
+                    className="flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors group px-4 py-2 bg-white/70 rounded-full shadow-sm border border-white/80 cursor-pointer"
                 >
                     <ChevronLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
                     <span className="text-xs font-bold uppercase tracking-widest hidden sm:inline">Dashboard</span>
@@ -257,17 +270,10 @@ export default function OnboardingChat() {
                     animate={{ opacity: 1, y: 0 }}
                     className="flex flex-col items-center w-full"
                 >
-                    <h1 className="text-3xl font-black tracking-[0.3em] flex gap-1.5 mb-8">
-                        {['G', 'L', 'Y', 'S', 'M', 'O', 'R', 'K'].map((l, i) => (
-                            <span key={i} className={`transition-all duration-500 inline-block ${i === activeIndex
-                                    ? 'text-cyan-600 scale-125 -translate-y-1'
-                                    : 'text-slate-400'
-                                }`}>{l}</span>
-                        ))}
-                    </h1>
+                    <BrandLetters />
                     <div className="w-full h-2 bg-white/50 rounded-full overflow-hidden border border-white/60 shadow-inner">
                         <motion.div
-                            className="h-full bg-cyan-500 shadow-sm"
+                            className="h-full bg-teal-600 shadow-sm"
                             animate={{ width: `${progressPct}%` }}
                             transition={{ type: "spring", stiffness: 50, damping: 20 }}
                         />
@@ -295,7 +301,7 @@ export default function OnboardingChat() {
                                 {msg.role === 'model' && (
                                     <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg mb-1 shadow-sm border bg-white/90 border-slate-200 transition-all duration-500 ${msg.isCrisis
                                             ? 'bg-red-50 border-red-200 text-red-500 animate-pulse'
-                                            : 'text-cyan-600'
+                                            : 'text-teal-700'
                                         }`}>
                                         {msg.isCrisis ? <ShieldAlert className="w-5 h-5" /> : <Sparkles className="w-4 h-4 animate-pulse" />}
                                     </div>
@@ -305,7 +311,7 @@ export default function OnboardingChat() {
                                         ? 'bg-slate-900 border border-slate-800 text-white rounded-2xl rounded-tr-none shadow-[0_10px_30px_rgba(15,23,42,0.15)]'
                                         : msg.isCrisis
                                             ? 'bg-red-50 border border-red-200 text-red-700 rounded-2xl rounded-tl-none shadow-sm'
-                                            : 'bg-white/80 backdrop-blur-2xl border border-white/80 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] text-slate-800 rounded-2xl rounded-tl-none'
+                                            : 'bg-white/80 border border-white/80 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] text-slate-800 rounded-2xl rounded-tl-none'
                                     }`}>
                                     {msg.text}
                                     {/* Subtle highlight for user messages */}
@@ -326,13 +332,13 @@ export default function OnboardingChat() {
                             exit={{ opacity: 0 }}
                             className="flex justify-start items-center gap-3"
                         >
-                            <div className="w-9 h-9 rounded-xl bg-white/90 border border-slate-200 shadow-sm flex items-center justify-center text-cyan-600">
+                            <div className="w-9 h-9 rounded-xl bg-white/90 border border-slate-200 shadow-sm flex items-center justify-center text-teal-700">
                                 <Loader2 className="w-4 h-4 animate-spin" />
                             </div>
-                            <div className="bg-white/80 backdrop-blur-2xl border border-white/80 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] px-5 py-4 rounded-2xl rounded-tl-none flex gap-2 items-center">
-                                <motion.span animate={{ scale: [1, 1.5, 1], opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1 }} className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+                            <div className="bg-white/80 border border-white/80 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] px-5 py-4 rounded-2xl rounded-tl-none flex gap-2 items-center">
+                                <motion.span animate={{ scale: [1, 1.5, 1], opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1 }} className="w-1.5 h-1.5 rounded-full bg-teal-500" />
                                 <motion.span animate={{ scale: [1, 1.5, 1], opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1, delay: 0.2 }} className="w-1.5 h-1.5 rounded-full bg-blue-400" />
-                                <motion.span animate={{ scale: [1, 1.5, 1], opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1, delay: 0.4 }} className="w-1.5 h-1.5 rounded-full bg-indigo-400" />
+                                <motion.span animate={{ scale: [1, 1.5, 1], opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1, delay: 0.4 }} className="w-1.5 h-1.5 rounded-full bg-teal-500" />
                             </div>
                         </motion.div>
                     )}
@@ -346,7 +352,7 @@ export default function OnboardingChat() {
                             className="flex flex-col items-center justify-center py-12 gap-6"
                         >
                             <div className="relative">
-                                <div className="absolute inset-0 bg-cyan-500/20 blur-2xl animate-pulse rounded-full" />
+                                <div className="absolute inset-0 bg-teal-600/20 blur-2xl animate-pulse rounded-full" />
                                 <Loader2 className="w-16 h-16 text-slate-500 animate-spin relative z-10" />
                             </div>
                             <div className="text-center mt-4">
@@ -363,7 +369,7 @@ export default function OnboardingChat() {
                 {capDetected && (
                     <motion.div
                         initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
-                        className="bg-white/70 backdrop-blur-2xl border-white/80 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] border border-red-500/30 rounded-3xl p-8 text-center shadow-[0_0_50px_rgba(239,68,68,0.1)]"
+                        className="bg-white/70 border-white/80 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] border border-red-500/30 rounded-3xl p-8 text-center shadow-[0_0_50px_rgba(239,68,68,0.1)]"
                     >
                         <ShieldAlert className="w-12 h-12 text-red-500 mx-auto mb-4 animate-bounce" />
                         <h2 className="text-3xl font-black text-white mb-2 tracking-tighter uppercase italic">Inconsistency Detected</h2>
@@ -389,7 +395,7 @@ export default function OnboardingChat() {
                         className="group relative"
                     >
                         <div className="absolute -inset-1 bg-gradient-to-r from-slate-200 to-slate-100 rounded-3xl blur opacity-50 group-focus-within:opacity-100 transition duration-500" />
-                        <div className="relative flex items-center gap-4 bg-white/80 backdrop-blur-2xl border border-white/80 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.05)] rounded-full p-2.5 pl-6 focus-within:border-slate-300 transition-all duration-300">
+                        <div className="relative flex items-center gap-4 bg-white/80 border border-white/80 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.05)] rounded-full p-2.5 pl-6 focus-within:border-slate-300 transition-all duration-300">
                             <input
                                 type="text"
                                 value={input}

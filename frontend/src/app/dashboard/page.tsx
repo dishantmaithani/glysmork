@@ -6,6 +6,7 @@ import { Zap, Shuffle, ArrowUpRight, User, LogOut, AlertTriangle, MessageSquare,
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import Header from '@/components/Header';
+import AnimatedPlaceholder from '@/components/AnimatedPlaceholder';
 import { useNotification } from '@/components/NotificationProvider';
 import { useCall } from '@/components/CallProvider';
 
@@ -41,8 +42,8 @@ function QuotaRow({ label, item, barClass, compact }: { label: string; item: Quo
                     {unlimited ? 'Unlimited' : `${item.remaining} / ${item.limit}${compact ? ' left' : ''}`}
                 </span>
             </div>
-            <div className={`w-full rounded-full ${compact ? 'bg-slate-100 h-1' : 'bg-slate-200 h-1.5'}`}>
-                <div className={`${barClass} rounded-full transition-all duration-500 ${compact ? 'h-1' : 'h-1.5'}`} style={{ width: `${pct}%` }} />
+            <div className={`w-full rounded-full ${compact ? 'bg-sand-100 h-2' : 'bg-slate-200 h-1.5'}`}>
+                <div className={`${barClass} rounded-full transition-all duration-500 ${compact ? 'h-2' : 'h-1.5'}`} style={{ width: `${pct}%` }} />
             </div>
         </div>
     );
@@ -53,18 +54,36 @@ function QuotaBars({ profile, compact = false }: { profile: any; compact?: boole
     if (!q) return null;
     return (
         <>
-            <QuotaRow label="Smart Searches" item={q.ai} barClass="bg-sky-500" compact={compact} />
-            <QuotaRow label="Profile Matches" item={q.standard} barClass="bg-violet-500" compact={compact} />
-            <QuotaRow label="Roulette Matches" item={q.roulette} barClass="bg-green-500" compact={compact} />
+            <QuotaRow label="Smart searches" item={q.ai} barClass="bg-gradient-to-r from-teal-400 to-teal-600" compact={compact} />
+            <QuotaRow label="Profile matches" item={q.standard} barClass="bg-gradient-to-r from-peach-400 to-coral-500" compact={compact} />
+            <QuotaRow label="Roulette matches" item={q.roulette} barClass="bg-gradient-to-r from-amber-300 to-amber-400" compact={compact} />
         </>
     );
 }
+
+const SEARCH_EXAMPLES = [
+    'a Python developer who loves chess',
+    'a co-founder for a fintech idea',
+    'someone to practise English with',
+    'a designer to build an app with',
+    'a running buddy for weekends',
+];
+
+const QUICK_IDEAS = [
+    { emoji: '🚀', label: 'Co-founder', query: 'A co-founder for my startup idea' },
+    { emoji: '🎨', label: 'Designer', query: 'A designer to build an app with' },
+    { emoji: '💻', label: 'Developer', query: 'A developer to build a side project with' },
+    { emoji: '📚', label: 'Study buddy', query: 'A study buddy to prepare for exams together' },
+    { emoji: '🗣️', label: 'Language partner', query: 'Someone to practise English with' },
+    { emoji: '🏃', label: 'Fitness partner', query: 'A running or gym partner' },
+    { emoji: '🎮', label: 'Gaming', query: 'Someone to play online games with' },
+    { emoji: '🎵', label: 'Music', query: 'A musician to jam or make music with' },
+];
 
 export default function Dashboard() {
     const [isMatching, setIsMatching] = useState(false);
     const [intent, setIntent] = useState('');
     const [username, setUsername] = useState<string | null>(null);
-    const [activeIndex, setActiveIndex] = useState(0);
     const [searchingIntent, setSearchingIntent] = useState<string | null>(null);
     const [exitNotification, setExitNotification] = useState<string | null>(null);
     const [ringingUsername, setRingingUsername] = useState<string | null>(null);
@@ -80,9 +99,6 @@ export default function Dashboard() {
     const { startCall, endCall, callState } = useCall();
     const [onlineCount, setOnlineCount] = useState<number>(0);
     const [totalUsers, setTotalUsers] = useState<number>(0);
-    const [friendRequested, setFriendRequested] = useState<Set<string>>(new Set());
-    const [chatNotifs, setChatNotifs] = useState<{ id: number; sender: string; message: string; room_name: string; isFriend?: boolean; isPending?: boolean; isReceivedRequest?: boolean }[]>([]);
-    const shownNotifsRef = useRef<Set<number>>(new Set());
 
     // Matchmaking Filters & Modes
     const [isOffline, setIsOffline] = useState(false);
@@ -93,6 +109,7 @@ export default function Dashboard() {
 
     const isInitialMountIntent = useRef(true);
     const matchLockRef = useRef(false);
+    const searchInputRef = useRef<HTMLInputElement>(null);
     const lastClickTimeRef = useRef(0);
 
     // Re-read the profile (incl. server-computed search quota). Called on load, after every
@@ -166,10 +183,6 @@ export default function Dashboard() {
     };
 
     useEffect(() => {
-        const interval = setInterval(() => {
-            setActiveIndex((prev) => (prev + 1) % 8);
-        }, 1000);
-
         // Fetch online count
         const fetchOnline = async () => {
             try {
@@ -194,59 +207,12 @@ export default function Dashboard() {
         fetchOnline();
         const onlineInterval = setInterval(fetchOnline, 30000);
 
-        const fetchNotifs = async () => {
-            const u = getUsername();
-            if (!u) return;
-            try {
-                const data = await fetchApi(`/matchmaking/notifications/`);
-                if (data.notifications?.length > 0) {
-                    const shownIds = JSON.parse(sessionStorage.getItem('shownDashboardNotifs') || '[]');
-                    const unshown = data.notifications.filter((n: any) => !shownIds.includes(n.id));
-
-                    if (unshown.length > 0) {
-                            const now = new Date().getTime();
-                            const freshNotifs = unshown.filter((n: any) => {
-                                const createdAt = new Date(n.created_at).getTime();
-                                return (now - createdAt) < 60000; // Only show toast if < 60s old
-                            });
-
-                            if (freshNotifs.length > 0) {
-                                // Friends list only when there's something to label
-                                // (before: fetched on every poll, even with nothing new)
-                                const friendData = await fetchApi(`/matchmaking/friends/`).catch(() => ({ friends: [], sent: [], received: [] }));
-                                // Annotate fresh notifs with friendship status
-                                const annotated = freshNotifs.map((n: any) => {
-                                    const isFriend = friendData.friends?.some((f: any) => (f.username === n.sender || f === n.sender));
-                                    const isPending = friendData.sent?.some((f: any) => (f.username === n.sender || f === n.sender));
-                                    const isReceivedRequest = friendData.received?.some((f: any) => (f.username === n.sender || f === n.sender));
-                                    return { ...n, isFriend, isPending, isReceivedRequest };
-                                });
-
-                                setChatNotifs(prev => [...prev, ...annotated]);
-                                setTimeout(() => {
-                                    setChatNotifs(prev => prev.filter(n => !annotated.find((nn: any) => nn.id === n.id)));
-                                }, 8000);
-                            }
-
-                            // Mark all as shown so they don't pop up again even if stale
-                            const newShownIds = [...shownIds, ...unshown.map((n: any) => n.id)];
-                            sessionStorage.setItem('shownDashboardNotifs', JSON.stringify(newShownIds));
-                        }
-                    }
-            } catch (err: any) {
-                console.error("Notification fetch failed", err);
-            }
-        };
-        fetchNotifs();
-        // every 15 s (was 5 s); new messages also arrive instantly over the live socket
-        const notifInterval = setInterval(fetchNotifs, 15000);
-
-
+        // New-message pop-ups are shown by the site-wide notification system (the same
+        // one every page uses). The dashboard used to fetch notifications itself every
+        // 15 s and draw a second pop-up on top of that one.
 
         return () => {
-            clearInterval(interval);
             clearInterval(onlineInterval);
-            clearInterval(notifInterval);
 
         };
     }, []);
@@ -510,13 +476,7 @@ export default function Dashboard() {
 
 
     return (
-        <main className="min-h-screen relative bg-gradient-to-br from-[#dcedec] via-[#f3f0e8] to-[#fadac0] text-slate-900 overflow-hidden selection:bg-cyan-500/30 font-sans">
-
-            {/* Sophisticated Ambient Glows */}
-            <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-                <div className="absolute top-[5%] right-[5%] w-[600px] h-[600px] bg-white/60 blur-[120px] rounded-full mix-blend-overlay" />
-                <div className="absolute bottom-[-10%] left-[-5%] w-[500px] h-[500px] bg-indigo-50/50 blur-[100px] rounded-full mix-blend-multiply" />
-            </div>
+        <main className="min-h-screen relative bg-glysmork text-slate-900 selection:bg-teal-600/20 font-sans">
 
             {/* Offline Fallback Prompt */}
             <AnimatePresence>
@@ -533,7 +493,7 @@ export default function Dashboard() {
                             exit={{ scale: 0.95, opacity: 0 }}
                             className="bg-white rounded-3xl p-8 max-w-sm w-full shadow-2xl relative overflow-hidden"
                         >
-                            <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-sky-400 to-indigo-500" />
+                            <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-teal-500 to-teal-600" />
                             <h3 className="text-xl font-bold text-slate-900 mb-2">Nobody's Online</h3>
                             <p className="text-sm text-slate-500 mb-6 leading-relaxed">
                                 There are no potential matches online right now. Would you like to activate <span className="font-semibold text-slate-700">Offline Search</span> so we can notify you later when someone is found?
@@ -579,69 +539,6 @@ export default function Dashboard() {
                 )}
             </AnimatePresence>
 
-            {/* Chat Notification Toasts */}
-            <div className="fixed top-28 right-4 sm:right-6 z-[60] flex flex-col gap-3 max-w-[calc(100vw-2rem)] w-80">
-                <AnimatePresence>
-                    {chatNotifs.map((notif) => (
-                        <motion.div
-                            key={notif.id}
-                            initial={{ x: 120, opacity: 0 }}
-                            animate={{ x: 0, opacity: 1 }}
-                            exit={{ x: 120, opacity: 0 }}
-                            transition={{ type: 'spring', damping: 20 }}
-                            className="bg-white border border-slate-200/50 rounded-2xl px-4 py-4 shadow-lg"
-                        >
-                            <div className="flex items-center gap-3 mb-3">
-                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-sky-400 to-sky-500 flex items-center justify-center font-bold text-white text-sm flex-shrink-0">
-                                    {notif.sender.charAt(0).toUpperCase()}
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-slate-900 text-sm font-semibold truncate">{notif.sender}</p>
-                                    <p className="text-slate-800 text-xs">wants to connect with you</p>
-                                </div>
-                            </div>
-                            <div className="flex gap-2">
-                                <Link
-                                    href={`/messages/${notif.sender}`}
-                                    className="flex-1 py-2 flex items-center justify-center gap-2 bg-slate-900 text-white font-semibold text-xs rounded-full hover:bg-slate-800 transition-colors"
-                                >
-                                    <MessageSquare className="w-3.5 h-3.5" /> Reply
-                                </Link>
-                                {!notif.isFriend && !notif.isPending && (
-                                    <button
-                                        onClick={async () => {
-                                            try {
-                                                await fetchApi('/matchmaking/friends/', {
-                                                    method: 'POST',
-                                                    body: JSON.stringify({
-                                                        username: getUsername(),
-                                                        target_username: notif.sender,
-                                                        action: notif.isReceivedRequest ? 'accept' : 'request',
-                                                    }),
-                                                });
-                                                await fetchApi('/matchmaking/notifications/', {
-                                                    method: 'POST',
-                                                    headers: { 'Content-Type': 'application/json' },
-                                                    body: JSON.stringify({ ids: [notif.id] }),
-                                                });
-                                                setChatNotifs(prev => prev.filter(n => n.id !== notif.id));
-                                            } catch { }
-                                        }}
-                                        className={`flex-1 py-2 flex items-center justify-center gap-2 font-semibold text-xs rounded-full transition-colors ${
-                                            notif.isReceivedRequest 
-                                            ? 'bg-green-100 border-green-200 text-green-700 hover:bg-green-200 border' 
-                                            : 'bg-white/50 border-slate-200/50 text-slate-800 hover:bg-white/60 border'
-                                        }`}
-                                    >
-                                        <Zap className="w-3.5 h-3.5" /> {notif.isReceivedRequest ? 'Accept' : 'Add Friend'}
-                                    </button>
-                                )}
-                            </div>
-                        </motion.div>
-                    ))}
-                </AnimatePresence>
-            </div>
-
             {/* Scanning Network Overlay */}
             {searchingIntent && (
                 <motion.div
@@ -659,8 +556,8 @@ export default function Dashboard() {
                                 style={{ width: 80, height: 80 }}
                             />
                         ))}
-                        <div className="w-20 h-20 rounded-full border-2 border-t-sky-400 border-r-sky-300 border-b-sky-400 border-l-transparent animate-spin" />
-                        <Zap className="absolute w-6 h-6 text-sky-400 animate-pulse" />
+                        <div className="w-20 h-20 rounded-full border-2 border-t-teal-500 border-r-mint-300 border-b-teal-500 border-l-transparent animate-spin" />
+                        <Zap className="absolute w-6 h-6 text-teal-600 animate-pulse" />
                     </div>
                     <h2 className="text-2xl font-bold tracking-wide text-slate-800 mb-3">Finding your match...</h2>
                     <p className="text-sm text-slate-500 mb-2 border-l-2 border-slate-300/50 pl-4 max-w-xs text-center">
@@ -684,345 +581,240 @@ export default function Dashboard() {
             {/* Shared Header */}
             <Header />
 
-            {/* Main Content */}
-            <div className="relative z-10 w-full max-w-[1400px] mx-auto min-h-screen flex flex-col justify-center px-4 md:px-12 pt-32 pb-20">
+            {/* Main Content — search first, everything else below it */}
+            <div className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-20 sm:pt-24 pb-16">
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
+                {/* Hero: greeting + Smart Search */}
+                <section className="hero-glysmork relative overflow-hidden rounded-3xl p-5 sm:p-8 text-teal-900 rise">
+                    {/* Decoration: plain static circles (cheap to draw, never animated) */}
+                    <div aria-hidden className="pointer-events-none absolute -right-16 -top-24 w-72 h-72 rounded-full bg-white/30" />
+                    <div aria-hidden className="pointer-events-none absolute right-16 -bottom-28 w-56 h-56 rounded-full border-[20px] border-peach-400/30 hidden sm:block" />
 
-                    {/* Left Col: Hero */}
-                    <div className="lg:col-span-7 flex flex-col items-start">
-
-                        {/* Subtitle label */}
-                        <div className="flex items-center gap-2 mb-6 drop-shadow-sm">
-                            <span className="text-slate-500 font-semibold text-[13px] tracking-widest uppercase">Welcome{username ? `, ${username}` : ''}</span>
-                            <div className="h-px w-12 bg-slate-300" />
-                        </div>
-
-                        {/* Clean Hero Heading */}
-                        <h1 className="text-4xl sm:text-[55px] md:text-[75px] leading-[0.95] font-semibold tracking-[-0.03em] text-slate-900 mb-6 drop-shadow-sm">
-                            Glysmork
-                        </h1>
-
-                        <h2 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter mb-4 text-slate-800 uppercase leading-tight">
-                            Find The<br />Right Person
-                        </h2>
-
-                        <p className="text-base text-slate-500 max-w-lg mb-10 leading-relaxed border-l-2 border-slate-300/50 pl-5">
-                            {username
-                                ? <><span className="text-slate-800 font-semibold">{username}</span> is here.<br />Describe your intent and our AI finds the right person for you.</>
-                                : <>Describe the person you need. Our AI finds the right human — not random, not dating. Precise.</>
-                            }
-                        </p>
-
-                        {/* Online count badge */}
-                        <div className="flex flex-wrap items-center gap-4 mb-8">
-                            <div className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200/50 rounded-full shadow-sm">
-                                <span className="relative flex h-2.5 w-2.5">
-                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500"></span>
+                    <div className="relative">
+                        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-5">
+                            <div>
+                                <p className="text-teal-800 text-sm mb-1">Hi{username ? `, ${username}` : ''} 👋</p>
+                                <h1 className="text-[28px] sm:text-4xl font-semibold tracking-tight leading-tight">
+                                    Who do you want to <span className="marker-peach">meet today?</span>
+                                </h1>
+                            </div>
+                            <div className="flex items-center gap-2 text-sm bg-white/75 border border-white rounded-full px-3 py-1.5 self-start shrink-0">
+                                <span className="relative flex h-2 w-2">
+                                    <span className="soft-ping absolute inline-flex h-full w-full rounded-full bg-green-500" />
+                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
                                 </span>
-                                <span className="text-green-600 font-bold text-sm">{onlineCount}</span>
-                                <span className="text-slate-500 text-sm">online now</span>
-                            </div>
-                            <span className="text-slate-400 text-sm hidden sm:inline">/ {totalUsers} total members</span>
-                        </div>
-
-                        {/* Filter toggles */}
-                        <div className="flex flex-wrap items-center gap-2 mb-8">
-                            <div className="flex flex-wrap items-center gap-2 p-1.5 bg-white border border-slate-200/50 rounded-full shadow-sm">
-                                <button
-                                    onClick={() => setIsOffline(!isOffline)}
-                                    className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${isOffline ? 'bg-amber-400 text-white shadow-sm' : 'bg-transparent text-slate-500 hover:text-slate-900'}`}
-                                >
-                                    <Clock className="w-3.5 h-3.5" />
-                                    {isOffline ? 'Offline Search' : 'Live Match'}
-                                </button>
-                                <div className="w-px h-4 bg-slate-200 mx-1" />
-                                <button
-                                    onClick={() => setModePref(modePref === 'chat' ? 'video' : 'chat')}
-                                    className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${modePref === 'video' ? 'bg-slate-900 text-white shadow-sm' : 'bg-transparent text-slate-500 hover:text-slate-900'}`}
-                                >
-                                    {modePref === 'video' ? <Video className="w-3.5 h-3.5" /> : <MessageSquare className="w-3.5 h-3.5" />}
-                                    {modePref === 'video' ? 'Video' : 'Chat'}
-                                </button>
-                                <div className="w-px h-4 bg-slate-200 mx-1" />
-                                <button
-                                    onClick={() => setShowFilters(!showFilters)}
-                                    className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all border ${showFilters ? 'bg-white border-slate-200 text-slate-900' : 'bg-transparent border-transparent text-slate-500 hover:text-slate-900'}`}
-                                >
-                                    <Users className="w-3.5 h-3.5" />
-                                    Filters
-                                    {(languageFilter.length > 0 || genderFilter !== 'A') && (
-                                        <span className="w-4 h-4 rounded-full bg-slate-900 text-white text-[8px] font-bold flex items-center justify-center">
-                                            {[languageFilter.length > 0, genderFilter !== 'A'].filter(Boolean).length}
-                                        </span>
-                                    )}
-                                </button>
+                                <span><b>{onlineCount}</b> online</span>
+                                <span className="text-teal-900/30">·</span>
+                                <span>{totalUsers} members</span>
                             </div>
                         </div>
 
-                        {/* Expanded Filter Drawer */}
+                        <div className="flex flex-col sm:flex-row gap-2">
+                            <div className="relative flex-1 min-w-0">
+                                <Zap className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-teal-600" />
+                                <input
+                                    ref={searchInputRef}
+                                    type="text"
+                                    value={intent}
+                                    onChange={(e) => setIntent(e.target.value)}
+                                    onKeyDown={(e) => e.key === 'Enter' && startMatching()}
+                                    aria-label="Who do you want to meet?"
+                                    className="w-full pl-11 pr-4 py-3.5 bg-white text-slate-900 rounded-2xl border border-white shadow-sm focus:outline-none focus:border-teal-600 focus:ring-4 focus:ring-teal-600/15 transition-shadow"
+                                />
+                                <AnimatedPlaceholder
+                                    examples={SEARCH_EXAMPLES}
+                                    active={!intent}
+                                    className="absolute left-11 right-4 top-1/2 -translate-y-1/2 text-slate-400"
+                                />
+                            </div>
+                            <button
+                                onClick={() => (intent.trim() ? startMatching() : searchInputRef.current?.focus())}
+                                disabled={isMatching}
+                                className="px-6 py-3.5 rounded-2xl font-semibold flex items-center justify-center gap-2 text-white bg-coral-700 hover:bg-coral-800 active:scale-[0.98] transition shadow-lg shadow-coral-700/25 disabled:opacity-60 disabled:cursor-not-allowed"
+                            >
+                                {isMatching ? 'Searching…' : <>Find people <ArrowUpRight className="w-4 h-4" /></>}
+                            </button>
+                        </div>
+
+                        {/* Quick ideas: one scrolling row on phones, wrapped on bigger screens */}
+                        <div className="no-scrollbar flex gap-2 mt-4 overflow-x-auto sm:flex-wrap sm:overflow-visible -mx-1 px-1 pb-1">
+                            {QUICK_IDEAS.map((q, i) => (
+                                <button key={q.label} onClick={() => setIntent(q.query)}
+                                    className={`shrink-0 text-sm text-teal-900 bg-white/60 hover:bg-white border border-white/80 rounded-full px-3 py-1.5 transition-colors ${i >= 6 ? 'sm:hidden' : ''}`}>
+                                    <span className="mr-1">{q.emoji}</span>{q.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        {/* Options */}
+                        <div className="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-teal-900/10 text-xs font-medium">
+                            <div className="inline-flex p-0.5 bg-white/50 rounded-xl" role="group" aria-label="Who to search">
+                                <button onClick={() => setIsOffline(false)} className={`px-3 py-1.5 rounded-lg transition ${!isOffline ? 'bg-white text-teal-900 shadow-sm' : 'text-teal-800 hover:text-teal-900'}`}>Online now</button>
+                                <button onClick={() => setIsOffline(true)} className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1 ${isOffline ? 'bg-white text-teal-900 shadow-sm' : 'text-teal-800 hover:text-teal-900'}`}><Clock className="w-3 h-3" />Everyone</button>
+                            </div>
+                            <div className="inline-flex p-0.5 bg-white/50 rounded-xl" role="group" aria-label="How to connect">
+                                <button onClick={() => setModePref('chat')} className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1 ${modePref === 'chat' ? 'bg-white text-teal-900 shadow-sm' : 'text-teal-800 hover:text-teal-900'}`}><MessageSquare className="w-3 h-3" />Chat</button>
+                                <button onClick={() => setModePref('video')} className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1 ${modePref === 'video' ? 'bg-white text-teal-900 shadow-sm' : 'text-teal-800 hover:text-teal-900'}`}><Video className="w-3 h-3" />Video</button>
+                            </div>
+                            <button
+                                onClick={() => setShowFilters(!showFilters)}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border transition ${showFilters ? 'bg-white text-teal-900 border-white shadow-sm' : 'border-teal-900/20 text-teal-800 hover:text-teal-900 hover:border-teal-900/40'}`}
+                            >
+                                <Users className="w-3 h-3" />
+                                Filters
+                                {(languageFilter.length > 0 || genderFilter !== 'A') && (
+                                    <span className="w-4 h-4 rounded-full bg-coral-700 text-white text-[9px] font-bold flex items-center justify-center">
+                                        {[languageFilter.length > 0, genderFilter !== 'A'].filter(Boolean).length}
+                                    </span>
+                                )}
+                            </button>
+                            <span className="text-teal-800 font-normal w-full sm:w-auto sm:ml-1">
+                                {isOffline ? 'Includes people who are away. They’ll see your request later.' : 'Only people online right now.'}
+                            </span>
+                        </div>
+
                         {showFilters && (
-                            <div className="w-full max-w-xl mb-8 p-4 sm:p-5 bg-white border border-slate-200/50 rounded-2xl flex flex-col sm:flex-row flex-wrap gap-4 items-start sm:items-end shadow-sm">
-                                <p className="w-full text-[11px] text-slate-500">
-                                    Filters apply to Smart Search, Persona Match and Roulette. They use the languages and gender people set on their profile, so people who left those blank won&apos;t show up when a filter is on.
-                                </p>
-                                <div className="flex flex-col gap-2 w-full sm:w-auto sm:min-w-[280px]">
-                                    <label className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest">Languages {languageFilter.length > 0 && `(${languageFilter.length})`}</label>
+                            <div className="mt-4 p-4 bg-white text-slate-900 rounded-2xl flex flex-col gap-4 shadow-sm">
+                                <div>
+                                    <div className="text-xs font-medium text-slate-500 mb-2">Speaks</div>
                                     <div className="flex flex-wrap gap-1.5">
                                         {[
-                                            { id: 'en', label: 'EN' }, { id: 'hi', label: 'HI' }, { id: 'es', label: 'ES' },
-                                            { id: 'zh', label: 'ZH' }, { id: 'fr', label: 'FR' }, { id: 'de', label: 'DE' },
-                                            { id: 'pt', label: 'PT' }, { id: 'ja', label: 'JA' }, { id: 'ru', label: 'RU' }
+                                            { id: 'en', label: 'English' }, { id: 'hi', label: 'Hindi' }, { id: 'es', label: 'Spanish' },
+                                            { id: 'zh', label: 'Chinese' }, { id: 'fr', label: 'French' }, { id: 'de', label: 'German' },
+                                            { id: 'pt', label: 'Portuguese' }, { id: 'ja', label: 'Japanese' }, { id: 'ru', label: 'Russian' }
                                         ].map(l => (
                                             <button
                                                 key={l.id}
                                                 onClick={() => setLanguageFilter(prev => prev.includes(l.id) ? prev.filter(x => x !== l.id) : [...prev, l.id])}
-                                                className={`px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all border ${languageFilter.includes(l.id) ? 'bg-slate-900 text-white border-slate-900 shadow-lg' : 'bg-white border-slate-200 text-slate-500 hover:border-slate-900'}`}
+                                                className={`px-3 py-1 rounded-full text-xs border transition ${languageFilter.includes(l.id) ? 'bg-teal-700 text-white border-teal-700' : 'bg-white border-slate-200 text-slate-600 hover:border-teal-600'}`}
                                             >
                                                 {l.label}
                                             </button>
                                         ))}
                                     </div>
                                 </div>
-                                <div className="flex flex-col gap-2 w-full sm:w-auto sm:min-w-[200px]">
-                                    <label className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest">Gender {genderFilter !== 'A' && `(${genderFilter})`}</label>
+                                <div>
+                                    <div className="text-xs font-medium text-slate-500 mb-2">Gender</div>
                                     <div className="flex flex-wrap gap-1.5">
-                                        {[
-                                            { id: 'A', label: 'ANY' }, { id: 'M', label: 'MALE' }, { id: 'F', label: 'FEMALE' }
-                                        ].map(g => (
+                                        {[{ id: 'A', label: 'Anyone' }, { id: 'M', label: 'Male' }, { id: 'F', label: 'Female' }].map(g => (
                                             <button
                                                 key={g.id}
                                                 onClick={() => setGenderFilter(g.id)}
-                                                className={`px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all border ${genderFilter === g.id ? 'bg-slate-900 text-white border-slate-900 shadow-lg' : 'bg-white border-slate-200 text-slate-500 hover:border-slate-900'}`}
+                                                className={`px-3 py-1 rounded-full text-xs border transition ${genderFilter === g.id ? 'bg-teal-700 text-white border-teal-700' : 'bg-white border-slate-200 text-slate-600 hover:border-teal-600'}`}
                                             >
                                                 {g.label}
                                             </button>
                                         ))}
                                     </div>
                                 </div>
-                                <button
-                                    onClick={() => { setLanguageFilter([]); setGenderFilter('A'); }}
-                                    className="text-[10px] font-black text-slate-400 hover:text-slate-900 transition-colors self-end pb-1 uppercase tracking-widest"
-                                >
-                                    Clear all
-                                </button>
+                                <div className="flex items-center justify-between gap-3">
+                                    <p className="text-[11px] text-slate-500">Filters use what people set on their profile, so people who left it blank won&apos;t show up.</p>
+                                    <button onClick={() => { setLanguageFilter([]); setGenderFilter('A'); }} className="text-xs font-medium text-slate-500 hover:text-slate-900 shrink-0">Clear</button>
+                                </div>
                             </div>
                         )}
+                    </div>
+                </section>
 
-                        {/* Mobile Usage Stats (Visible only on small screens) */}
-                        <div className="w-full max-w-xl mb-6 md:hidden">
-                            <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 shadow-sm relative">
-                                {getQuota(profile)?.is_premium && profile?.subscription_expiry && (
-                                    <div className="absolute top-3 right-4 bg-gradient-to-r from-amber-500 to-orange-500 text-black text-[9px] font-black px-2 py-1 rounded-full uppercase tracking-widest shadow-sm">
-                                        PRO • {(() => {
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mt-5">
+
+                    {/* Left: other ways to find people */}
+                    <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-5 content-start">
+                        <button
+                            onClick={() => startPersonaMatch()}
+                            disabled={isMatching}
+                            className="lift fade-up fade-up-1 relative overflow-hidden text-left flex flex-col justify-start bg-mint-100 border border-mint-200 rounded-3xl p-5 disabled:opacity-50 group"
+                        >
+                            <span aria-hidden className="pointer-events-none absolute -right-10 -bottom-14 w-40 h-40 rounded-full bg-mint-200" />
+                            <div className="relative w-full flex items-start justify-between mb-4">
+                                <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-500 to-teal-700 text-white flex items-center justify-center shadow-md shadow-teal-700/25">
+                                    <User className="w-5 h-5" />
+                                </span>
+                                <ArrowUpRight className="w-5 h-5 text-teal-700/50 group-hover:text-teal-700 transition-colors" />
+                            </div>
+                            <h2 className="relative font-semibold text-teal-900 text-lg">Match by my profile</h2>
+                            <p className="relative text-sm text-teal-800 mt-1">People who share your interests and skills. One tap, no typing.</p>
+                        </button>
+
+                        <button
+                            onClick={() => startOmegleMatch()}
+                            disabled={isMatching || isOffline}
+                            title={isOffline ? 'Roulette only works with people online now' : undefined}
+                            className="lift fade-up fade-up-2 relative overflow-hidden text-left flex flex-col justify-start bg-peach-100 border border-peach-200 rounded-3xl p-5 disabled:opacity-50 disabled:cursor-not-allowed group"
+                        >
+                            <span aria-hidden className="pointer-events-none absolute -right-10 -bottom-14 w-40 h-40 rounded-full bg-peach-200" />
+                            <div className="relative w-full flex items-start justify-between mb-4">
+                                <span className="w-11 h-11 rounded-2xl bg-gradient-to-br from-coral-500 to-coral-700 text-white flex items-center justify-center shadow-md shadow-coral-700/25">
+                                    <Shuffle className="w-5 h-5" />
+                                </span>
+                                <ArrowUpRight className="w-5 h-5 text-coral-800/50 group-hover:text-coral-800 transition-colors" />
+                            </div>
+                            <h2 className="relative font-semibold text-coral-900 text-lg">Roulette match</h2>
+                            <p className="relative text-sm text-coral-900/90 mt-1">
+                                {isOffline ? 'Switch to “Online now” to use this.' : 'Surprise me: meet someone new who is online right now.'}
+                            </p>
+                        </button>
+
+                        {/* Nudge to fill in the profile — better profiles get better matches */}
+                        {profile && !profile.bio && (
+                            <Link href="/profile" className="lift fade-up fade-up-3 sm:col-span-2 flex items-center gap-4 bg-white border border-dashed border-sand-300 rounded-3xl p-5 group">
+                                <span aria-hidden className="w-11 h-11 rounded-2xl bg-peach-200 flex items-center justify-center shrink-0 text-lg">✍️</span>
+                                <span className="flex-1">
+                                    <span className="block font-semibold text-slate-900">Add a short bio</span>
+                                    <span className="block text-sm text-slate-600">Tell people who you are and what you&apos;re looking for. It helps the right people say yes.</span>
+                                </span>
+                                <ArrowUpRight className="w-5 h-5 text-coral-700/60 group-hover:text-coral-700 transition-colors shrink-0" />
+                            </Link>
+                        )}
+                    </div>
+
+                    {/* Right: usage + visibility */}
+                    <aside className="flex flex-col gap-5 fade-up fade-up-2">
+                        <section className="bg-white border border-sand-200 rounded-3xl p-5">
+                            <div className="flex items-center justify-between mb-4">
+                                <h2 className="font-semibold text-slate-900">Left today</h2>
+                                {getQuota(profile)?.is_premium ? (
+                                    <span className="inline-flex items-center gap-1 bg-amber-300 text-amber-950 text-[11px] font-semibold px-2.5 py-0.5 rounded-full">
+                                        <Zap className="w-3 h-3" /> Pro
+                                        {profile?.subscription_expiry && (() => {
                                             const diff = new Date(profile.subscription_expiry).getTime() - Date.now();
-                                            if (diff < 0) return 'Expired';
-                                            const hours = Math.ceil(diff / (1000 * 60 * 60));
-                                            if (hours < 24) return `${hours}h left`;
-                                            const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
-                                            return `${days}d left`;
+                                            if (diff < 0) return ' · expired';
+                                            const hours = Math.ceil(diff / 3600000);
+                                            return hours < 24 ? ` · ${hours}h left` : ` · ${Math.ceil(diff / 86400000)}d left`;
                                         })()}
+                                    </span>
+                                ) : (
+                                    <Link href="/pricing" className="text-xs font-semibold text-teal-700 hover:text-teal-800">Get more ✨</Link>
+                                )}
+                            </div>
+                            <div className="flex flex-col gap-3">
+                                {profile ? <QuotaBars profile={profile} compact /> : (
+                                    <div className="space-y-3" aria-hidden>
+                                        {[0, 1, 2].map(i => <div key={i} className="h-6 bg-sand-100 rounded animate-pulse" />)}
                                     </div>
                                 )}
-                                <QuotaBars profile={profile} />
                             </div>
-                        </div>
+                        </section>
 
-                        {/* Mode 1: Smart Search */}
-                        <div className="w-full max-w-xl space-y-3 mb-8">
-                            <h3 className="text-base font-bold uppercase tracking-widest text-slate-800">01. Smart Search</h3>
-                            <div className="flex gap-3">
-                                <input
-                                    type="text"
-                                    value={intent}
-                                    onChange={(e) => setIntent(e.target.value)}
-                                    onKeyDown={(e) => e.key === 'Enter' && startMatching()}
-                                    placeholder="e.g. Backend dev who knows Python and system design..."
-                                    className="flex-1 px-5 py-4 bg-white border border-slate-200/50 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-slate-400/50 transition-all rounded-2xl shadow-sm"
-                                />
-                                <motion.button
-                                    whileHover={{ scale: 1.04 }}
-                                    whileTap={{ scale: 0.97 }}
-                                    onClick={() => startMatching()}
-                                    disabled={!intent.trim() || isMatching}
-                                    className={`px-6 py-4 bg-slate-900 text-white font-bold flex items-center gap-2 transition-all rounded-2xl border border-slate-400/50 hover:bg-slate-900 shadow-sm ${!intent.trim() || isMatching ? 'opacity-40 cursor-not-allowed' : ''}`}
-                                >
-                                    {isMatching ? '...' : <><ArrowUpRight className="w-5 h-5" /></>}
-                                </motion.button>
-                            </div>
-                        </div>
-
-                        {/* Mode 2: Persona Match */}
-                        <div className="w-full max-w-xl space-y-3 mb-8">
-                            <h3 className="text-base font-bold uppercase tracking-widest text-slate-800">02. Persona Match</h3>
-                            <motion.button
-                                whileHover={{ scale: 1.01 }}
-                                whileTap={{ scale: 0.99 }}
-                                onClick={() => startPersonaMatch()}
-                                disabled={isMatching}
-                                className={`w-full px-6 py-4 bg-white text-slate-800 font-semibold flex items-center justify-between transition-all border border-slate-200/50 hover:border-slate-400/50 hover:bg-white/50 rounded-2xl shadow-sm ${isMatching ? 'opacity-40 cursor-not-allowed' : ''}`}
-                            >
-                                <div className="flex items-center gap-4">
-                                    <User className="w-5 h-5 text-slate-800" />
-                                    <span className="text-sm">Match Based On My Profile</span>
-                                </div>
-                                <ArrowUpRight className="w-4 h-4 text-slate-800" />
-                            </motion.button>
-                        </div>
-
-                        {/* Mode 3: Roulette */}
-                        <div className={`w-full max-w-xl space-y-3 ${isOffline ? 'opacity-20 cursor-not-allowed grayscale pointer-events-none' : ''}`}>
-                            <div className="flex items-center gap-3">
-                                <h3 className="text-base font-bold uppercase tracking-widest text-green-600">03. Roulette Match</h3>
-                                {isOffline && <span className="text-[9px] font-bold text-amber-500 animate-pulse uppercase">Live Only</span>}
-                            </div>
-                            <motion.button
-                                whileHover={{ scale: 1.01 }}
-                                whileTap={{ scale: 0.99 }}
-                                onClick={() => startOmegleMatch()}
-                                disabled={isMatching || isOffline}
-                                className={`w-full py-5 bg-white text-slate-800 font-semibold flex items-center justify-center gap-3 transition-all border border-slate-200 hover:border-slate-300/50 hover:bg-white/50 rounded-2xl shadow-sm ${isMatching ? 'opacity-40 cursor-not-allowed' : ''}`}
-                            >
-                                <Shuffle className="w-5 h-5 text-green-500" />
-                                Start Roulette
-                            </motion.button>
-                        </div>
-
-                        {/* Privacy & Discovery Settings Block */}
-                        <div className="w-full max-w-xl mt-6 p-5 bg-white/80 backdrop-blur border border-slate-200/60 shadow-sm rounded-[24px]">
-                            <label className="flex items-center justify-between cursor-pointer group">
-                                <div className="flex flex-col">
-                                    <span className="text-[11px] font-bold text-slate-700 uppercase tracking-widest flex items-center gap-2">
-                                        Show me when I’m offline
-                                    </span>
-                                    <span className="text-[9px] text-slate-400 mt-1 leading-relaxed">People can find you in Smart Search and send a request or message while you’re away.<br/>Turn off to hide your profile until you’re online.</span>
-                                </div>
-                                <div className="relative flex-shrink-0">
+                        <section className="bg-white border border-sand-200 rounded-3xl p-5">
+                            <label className="flex items-start justify-between gap-4 cursor-pointer">
+                                <span>
+                                    <span className="block font-semibold text-slate-900 text-sm">Show me when I’m offline</span>
+                                    <span className="block text-xs text-slate-500 mt-1">People can find you and send a request or message while you’re away.</span>
+                                </span>
+                                <span className="relative flex-shrink-0 mt-0.5">
                                     <input
                                         type="checkbox"
                                         className="sr-only"
                                         checked={!!profile?.available_for_offline_search}
                                         onChange={handleToggleOfflineSearch}
                                     />
-                                    <div className={`block w-10 h-6 rounded-full transition-colors ${profile?.available_for_offline_search ? 'bg-cyan-500 shadow-[0_0_10px_rgba(6,182,212,0.3)]' : 'bg-slate-200'}`}></div>
-                                    <div className={`dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform shadow-sm ${profile?.available_for_offline_search ? 'transform translate-x-4' : ''}`}></div>
-                                </div>
+                                    <span className={`block w-10 h-6 rounded-full transition-colors ${profile?.available_for_offline_search ? 'bg-teal-600' : 'bg-slate-200'}`} />
+                                    <span className={`absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform shadow-sm ${profile?.available_for_offline_search ? 'translate-x-4' : ''}`} />
+                                </span>
                             </label>
-                        </div>
-
-                    </div>
-
-                    {/* Right Col: Floating Feature Cards */}
-                    <div className="lg:col-span-5 relative mt-16 lg:mt-0 h-[600px] w-full hidden md:block">
-
-                        {/* Ambient glow behind right column */}
-                        <div className="absolute top-[50%] left-[50%] w-[400px] h-[400px] -translate-x-1/2 -translate-y-1/2 bg-white/40 blur-[100px] rounded-full mix-blend-overlay pointer-events-none z-0" />
-
-                        {/* Card 2 — Main Central Card (Your Profile) */}
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.95 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            transition={{ delay: 0.2 }}
-                            className="absolute z-10 w-[360px] right-10 top-1/2 -translate-y-[60%]"
-                        >
-                            <motion.div
-                                animate={{ y: [0, -12, 0] }}
-                                transition={{ repeat: Infinity, duration: 6, ease: "easeInOut" }}
-                                className="bg-white/80 backdrop-blur-2xl border border-white p-8 rounded-[36px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)]"
-                            >
-                             <div className="flex justify-between items-start mb-6">
-                                <div className="flex items-center gap-2">
-                                    <span className="w-2.5 h-2.5 bg-green-500 rounded-full shadow-[0_0_10px_rgba(34,197,94,0.5)]" />
-                                    <span className="font-semibold text-xs text-slate-600 uppercase tracking-widest">Active Status</span>
-                                </div>
-                                {getQuota(profile)?.is_premium && (
-                                    <div className="flex flex-col items-center gap-1">
-                                        <motion.div 
-                                            initial={{ scale: 0.8 }}
-                                            animate={{ scale: 1 }}
-                                            className="bg-gradient-to-r from-amber-500 to-orange-500 text-black text-[10px] font-black px-2.5 py-1 rounded-full uppercase tracking-tighter flex items-center gap-1 shadow-lg"
-                                        >
-                                            <Zap className="w-3 h-3 fill-current" />
-                                            Pro
-                                        </motion.div>
-                                        {profile?.subscription_expiry && (
-                                            <span className="text-[9px] font-bold text-slate-500 bg-white/50 px-2 py-0.5 rounded-full whitespace-nowrap">
-                                                {(() => {
-                                                    const diff = new Date(profile.subscription_expiry).getTime() - Date.now();
-                                                    if (diff < 0) return 'Expired';
-                                                    const hours = Math.ceil(diff / (1000 * 60 * 60));
-                                                    if (hours < 24) return `${hours}h left`;
-                                                    const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
-                                                    return `${days}d left`;
-                                                })()}
-                                            </span>
-                                        )}
-                                    </div>
-                                )}
-                                <span className="text-[11px] font-bold text-slate-400 tracking-wider">02</span>
-                            </div>
-                            <h3 className="text-[26px] font-semibold mb-3 text-slate-800 tracking-[-0.03em] uppercase">
-                                {username ? username : 'PROFILE'}
-                            </h3>
-                            <div className="space-y-4">
-                                <p className="text-[14px] text-slate-500 font-medium leading-relaxed">System synced. Ready for AI-powered networking.</p>
-                                
-                                <div className="mt-4 flex flex-col gap-3">
-                                    <QuotaBars profile={profile} compact />
-                                </div>
-                            </div>
-                            </motion.div>
-                        </motion.div>
-
-                        {/* Card 1 — Top Left Overlapping Card (Intent Engine) */}
-                        <motion.div
-                            initial={{ opacity: 0, x: -30, y: -30 }}
-                            animate={{ opacity: 1, x: 0, y: 0 }}
-                            transition={{ delay: 0.4 }}
-                            className="absolute z-20 top-[6%] left-[0%] w-[300px]"
-                        >
-                            <motion.div
-                                animate={{ y: [0, -8, 0] }}
-                                transition={{ delay: 0.4, repeat: Infinity, duration: 5, ease: "easeInOut" }}
-                                className="bg-[#fdfdfc]/90 backdrop-blur-xl border border-white/80 p-6 rounded-[28px] shadow-[0_25px_50px_-15px_rgba(0,0,0,0.1)]"
-                            >
-                            <div className="flex justify-between items-center mb-5">
-                                <div className="w-10 h-10 rounded-xl bg-cyan-50 flex items-center justify-center border border-cyan-100">
-                                    <Zap className="text-cyan-500 w-4 h-4" />
-                                </div>
-                                <span className="text-[10px] font-bold text-slate-400 tracking-wider">01</span>
-                            </div>
-                            <h3 className="text-[18px] font-semibold mb-2 text-slate-800 tracking-tight">Intent Engine</h3>
-                            <p className="text-[13px] text-slate-500 font-medium leading-relaxed">AI searches thousands of robust profiles to find your ideal match.</p>
-                            </motion.div>
-                        </motion.div>
-
-                        {/* Card 3 — Bottom Right Overlapping (Roulette) */}
-                        <motion.div
-                            initial={{ opacity: 0, x: 30, y: 30 }}
-                            animate={{ opacity: 1, x: 0, y: 0 }}
-                            transition={{ delay: 0.6 }}
-                            className="absolute z-20 bottom-[2%] right-[-5%] w-[290px]"
-                        >
-                            <motion.div
-                                animate={{ y: [0, -15, 0] }}
-                                transition={{ delay: 0.6, repeat: Infinity, duration: 7, ease: "easeInOut" }}
-                                className="bg-white/90 backdrop-blur-xl border border-white/80 p-6 rounded-[28px] shadow-[0_25px_50px_-15px_rgba(0,0,0,0.1)]"
-                            >
-                            <div className="flex justify-between items-center mb-5">
-                                <div className="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center border border-green-100">
-                                    <Video className="text-green-500 w-4 h-4" />
-                                </div>
-                                <span className="text-[10px] font-bold text-slate-400 tracking-wider">03</span>
-                            </div>
-                            <h3 className="text-[18px] font-semibold mb-2 text-slate-800 tracking-tight">Global Roulette</h3>
-                            <p className="text-[13px] text-slate-500 font-medium leading-relaxed">Strict parameters applied. Instant video integration.</p>
-                            </motion.div>
-                        </motion.div>
-
-                    </div>
-
+                        </section>
+                    </aside>
                 </div>
             </div>
         </main>

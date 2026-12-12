@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { fetchApi, getMediaUrl } from '@/lib/api';
+import { fetchApi } from '@/lib/api';
 import Header from '@/components/Header';
-import { MessageSquare, Clock, ArrowRight, User, Trash2, Users, UserCheck, UserPlus, X, Phone, Video, ArrowLeft } from 'lucide-react';
+import Avatar from '@/components/Avatar';
+import { MessageSquare, ArrowRight, Users, Phone, Video } from 'lucide-react';
 import { useNotification } from '@/components/NotificationProvider';
 import { useCall } from '@/components/CallProvider';
 import Link from 'next/link';
@@ -83,137 +84,50 @@ export default function FriendsPage() {
     };
 
     return (
-        <main className="min-h-screen bg-[#fafaf9] text-slate-900 transition-colors duration-300 overflow-hidden">
+        <main className="min-h-screen bg-glysmork text-slate-900 selection:bg-teal-600/20">
 
             <Header />
 
-            <div className="relative z-10 w-full max-w-4xl mx-auto pt-40 pb-20 px-6">
-                <header className="mb-12">
-                    <button
-                        onClick={() => router.push('/dashboard')}
-                        className="flex items-center gap-2 text-xs font-sans text-[13px] font-medium text-gray-400 hover:text-slate-500 transition-colors mb-6 uppercase tracking-widest"
-                    >
-                        <ArrowLeft className="w-3 h-3" /> Back to Dashboard
-                    </button>
-                    <h1 className="text-4xl font-bold tracking-tight mb-2 italic">Your Connections</h1>
-                    <div className="h-1 w-20 bg-gradient-to-r from-cyan-500 to-purple-600 mb-6" />
-
-                    <p className="font-sans text-[13px] font-medium text-sm text-slate-500 ">
-                        Persistent human connections verified by the AI engine.
-                    </p>
+            <div className="relative z-10 w-full max-w-4xl mx-auto pt-24 pb-20 px-4 sm:px-6">
+                <header className="mb-8 rise">
+                    <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">Connections</h1>
+                    <p className="text-slate-600 mt-1">People you&apos;ve connected with. Message or call them any time.</p>
                 </header>
 
                 {loading ? (
-                    <div className="flex flex-col items-center justify-center py-20 opacity-30">
-                        <div className="w-10 h-10 border-2 border-t-cyan-500 border-r-transparent border-b-cyan-500 border-l-transparent rounded-full animate-spin mb-4" />
-                        <span className="font-sans text-[13px] font-medium text-xs uppercase tracking-widest">Accessing Logs...</span>
+                    <div className="flex justify-center py-20">
+                        <div className="w-8 h-8 border-2 border-sand-300 border-t-teal-700 rounded-full animate-spin" aria-label="Loading your connections" />
                     </div>
                 ) : (
-                    <div className="space-y-12">
-                        {/* Friends List */}
-                        <section>
-                            <h2 className="text-xs font-sans text-[13px] font-medium text-slate-800 uppercase tracking-widest mb-6 border-b border-cyan-500/20 pb-2">Your Connections (Friends)</h2>
-                            {friendsData.friends.length === 0 ? (
-                                <p className="text-sm font-sans text-[13px] font-medium text-slate-500 py-4 italic text-center">No connections found. Add friends from the chat or discovery pages.</p>
-                            ) : (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    {friendsData.friends.map(f => {
-                                        const isOffline = !f.is_online;
-                                        const isRinging = ringingUsername === f.username;
+                    <div className="space-y-10">
 
-                                        return (
-                                            <div key={f.id} className="p-6 bg-white/80 border border-slate-200/60 shadow-sm flex flex-col justify-between group">
-                                                <div className="flex items-center justify-between mb-6">
-                                                    <Link href={`/profile/${encodeURIComponent(f.username)}`} className="flex items-center gap-4 hover:opacity-80 transition-opacity">
-                                                        <div className="w-12 h-12 rounded-full overflow-hidden bg-slate-900 border border-slate-200/60 shadow-sm shrink-0 flex items-center justify-center">
-                                                            {f.profile_image ? (
-                                                                <img src={getMediaUrl(f.profile_image)} alt={f.username} className="w-full h-full object-cover" />
-                                                            ) : (
-                                                                <span className="text-white font-black text-lg">{f.username.charAt(0).toUpperCase()}</span>
-                                                            )}
-                                                        </div>
-                                                        <div>
-                                                            <h3 className="font-black uppercase tracking-widest text-sm">{f.username}</h3>
-                                                            <div className="flex items-center gap-2 mt-1">
-                                                                <span className={`w-1.5 h-1.5 rounded-full ${f.is_online ? 'bg-green-500 animate-pulse' : 'bg-slate-500'}`} />
-                                                                <span className="text-[10px] text-slate-500 font-sans text-[13px] font-medium">
-                                                                    {f.is_online ? 'Online' : 'Offline'}
-                                                                </span>
-                                                            </div>
-                                                        </div>
-                                                    </Link>
-                                                </div>
-
-                                                <div className="grid grid-cols-3 gap-2 mt-auto">
-                                                    <Link
-                                                        href={`/messages/${f.username}`}
-                                                        className="flex flex-col items-center justify-center py-2 border border-slate-200 text-slate-500 font-sans text-[13px] font-medium text-[9px] uppercase tracking-widest hover:bg-cyan-500 hover:text-black transition-all"
-                                                    >
-                                                        <MessageSquare className="w-4 h-4 mb-1 opacity-60" />
-                                                        Chat
-                                                    </Link>
-
-                                                    {[
-                                                        { icon: Phone, mode: 'audio', label: 'Audio' },
-                                                        { icon: Video, mode: 'video', label: 'Video' }
-                                                    ].map((btn) => (
-                                                        <button
-                                                            key={btn.mode}
-                                                            disabled={isOffline || isRinging}
-                                                            onClick={() => {
-                                                                const sortedUsernames = [username, f.username].sort();
-                                                                const room_name = `direct_${sortedUsernames[0]}_${sortedUsernames[1]}`;
-                                                                startCall(f.username, btn.mode as 'audio' | 'video', room_name);
-                                                            }}
-                                                            className={`flex flex-col items-center justify-center py-2 bg-white/60 border transition-all ${isOffline
-                                                                ? 'opacity-30 cursor-not-allowed border-slate-700'
-                                                                : isRinging
-                                                                    ? 'bg-cyan-500/20 text-slate-500 border-cyan-400 animate-pulse'
-                                                                    : 'hover:bg-cyan-500 hover:text-black hover:border-cyan-400 border-slate-200 text-slate-500'
-                                                                }`}
-                                                            title={isOffline ? 'User offline' : btn.label}
-                                                        >
-                                                            <btn.icon className={`w-4 h-4 mb-1 ${isRinging ? 'opacity-100' : 'opacity-60'}`} />
-                                                            <span className="text-[9px] font-sans text-[13px] font-medium uppercase tracking-widest">
-                                                                {isRinging ? 'Ringing...' : btn.label}
-                                                            </span>
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        )
-                                    })}
-                                </div>
-                            )}
-                        </section>
-
-                        {/* Received Requests */}
+                        {/* Requests come first: they are waiting for an answer */}
                         {friendsData.received.length > 0 && (
-                            <section>
-                                <h2 className="text-xs font-sans text-[13px] font-medium text-emerald-600 uppercase tracking-widest mb-6 border-b border-emerald-500/20 pb-2">Received Requests (Pending)</h2>
+                            <section className="fade-up">
+                                <h2 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                                    Requests for you
+                                    <span className="min-w-5 h-5 px-1.5 rounded-full bg-coral-700 text-white text-[11px] font-bold flex items-center justify-center">{friendsData.received.length}</span>
+                                </h2>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {friendsData.received.map(f => (
-                                        <div key={f.id} className="p-4 bg-emerald-50/50 border border-emerald-200/60 shadow-sm flex items-center justify-between">
-                                            <Link href={`/profile/${encodeURIComponent(f.username)}`} className="flex items-center gap-3 hover:opacity-80 transition-opacity">
-                                                <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-900 border border-emerald-200 shrink-0 flex items-center justify-center">
-                                                    {f.profile_image ? (
-                                                        <img src={getMediaUrl(f.profile_image)} alt={f.username} className="w-full h-full object-cover" />
-                                                    ) : (
-                                                        <span className="font-black text-white">{f.username.charAt(0).toUpperCase()}</span>
-                                                    )}
-                                                </div>
-                                                <span className="font-bold text-slate-800">{f.username}</span>
+                                        <div key={f.id} className="p-4 bg-peach-100 border border-peach-200 rounded-2xl flex flex-wrap items-center justify-between gap-3">
+                                            <Link href={`/profile/${encodeURIComponent(f.username)}`} className="flex items-center gap-3 min-w-0 hover:opacity-80 transition-opacity">
+                                                <Avatar name={f.username} image={f.profile_image} className="w-11 h-11 text-base" />
+                                                <span className="min-w-0">
+                                                    <span className="block font-semibold text-slate-900 truncate">{f.username}</span>
+                                                    <span className="block text-xs text-coral-900">wants to connect</span>
+                                                </span>
                                             </Link>
-                                            <div className="flex gap-2">
+                                            <div className="flex gap-2 shrink-0">
                                                 <button
                                                     onClick={() => handleFriendAction(f.username, 'accept')}
-                                                    className="px-3 py-1.5 bg-emerald-500 text-white font-sans text-[10px] font-bold uppercase tracking-widest hover:bg-emerald-600 transition-colors rounded-sm"
+                                                    className="px-4 py-2 bg-coral-700 text-white text-sm font-semibold rounded-full hover:bg-coral-800 transition-colors"
                                                 >
                                                     Accept
                                                 </button>
                                                 <button
                                                     onClick={() => handleFriendAction(f.username, 'decline')}
-                                                    className="px-3 py-1.5 bg-slate-200 text-slate-600 font-sans text-[10px] font-bold uppercase tracking-widest hover:bg-slate-300 transition-colors rounded-sm"
+                                                    className="px-4 py-2 bg-white border border-peach-300 text-slate-700 text-sm font-medium rounded-full hover:border-coral-700 transition-colors"
                                                 >
                                                     Decline
                                                 </button>
@@ -224,29 +138,100 @@ export default function FriendsPage() {
                             </section>
                         )}
 
+                        {/* Friends List */}
+                        <section className="fade-up fade-up-1">
+                            <h2 className="text-sm font-semibold text-slate-700 mb-3">
+                                Your connections{friendsData.friends.length > 0 && <span className="text-slate-500 font-normal"> · {friendsData.friends.length}</span>}
+                            </h2>
+                            {friendsData.friends.length === 0 ? (
+                                <div className="bg-white border border-dashed border-sand-300 rounded-3xl px-6 py-12 text-center">
+                                    <div className="w-14 h-14 rounded-2xl bg-mint-200 text-teal-800 flex items-center justify-center mx-auto mb-4">
+                                        <Users className="w-6 h-6" />
+                                    </div>
+                                    <h3 className="font-semibold text-slate-900 text-lg">Make your first connection</h3>
+                                    <p className="text-sm text-slate-600 mt-1 max-w-sm mx-auto">Search for someone, then add them from the results or while you chat. They&apos;ll show up here.</p>
+                                    <Link href="/dashboard" className="inline-flex items-center gap-2 mt-5 px-5 py-2.5 bg-coral-700 text-white text-sm font-semibold rounded-full hover:bg-coral-800 transition-colors">
+                                        Find people <ArrowRight className="w-4 h-4" />
+                                    </Link>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {friendsData.friends.map(f => {
+                                        const isOffline = !f.is_online;
+                                        const isRinging = ringingUsername === f.username;
+
+                                        return (
+                                            <div key={f.id} className="lift p-5 bg-white border border-sand-200 rounded-3xl flex flex-col gap-4">
+                                                <Link href={`/profile/${encodeURIComponent(f.username)}`} className="flex items-center gap-3 min-w-0 hover:opacity-80 transition-opacity">
+                                                    <span className="relative shrink-0">
+                                                        <Avatar name={f.username} image={f.profile_image} />
+                                                        {f.is_online && <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white" />}
+                                                    </span>
+                                                    <span className="min-w-0">
+                                                        <span className="block font-semibold text-slate-900 truncate">{f.username}</span>
+                                                        <span className={`block text-xs ${f.is_online ? 'text-green-700' : 'text-slate-500'}`}>
+                                                            {f.is_online ? 'Online now' : 'Offline'}
+                                                        </span>
+                                                    </span>
+                                                </Link>
+
+                                                <div className="flex gap-2">
+                                                    <Link
+                                                        href={`/messages/${f.username}`}
+                                                        className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-teal-700 text-white text-sm font-semibold rounded-xl hover:bg-teal-800 transition-colors"
+                                                    >
+                                                        <MessageSquare className="w-4 h-4" />
+                                                        Message
+                                                    </Link>
+
+                                                    {[
+                                                        { icon: Phone, mode: 'audio', label: 'Voice call' },
+                                                        { icon: Video, mode: 'video', label: 'Video call' }
+                                                    ].map((btn) => (
+                                                        <button
+                                                            key={btn.mode}
+                                                            disabled={isOffline || isRinging}
+                                                            onClick={() => {
+                                                                const sortedUsernames = [username, f.username].sort();
+                                                                const room_name = `direct_${sortedUsernames[0]}_${sortedUsernames[1]}`;
+                                                                startCall(f.username, btn.mode as 'audio' | 'video', room_name);
+                                                            }}
+                                                            className={`w-11 flex items-center justify-center rounded-xl border transition-colors ${isOffline
+                                                                ? 'opacity-40 cursor-not-allowed border-sand-200 text-slate-400'
+                                                                : isRinging
+                                                                    ? 'bg-mint-100 text-teal-800 border-mint-300 animate-pulse'
+                                                                    : 'border-sand-200 text-teal-800 hover:bg-mint-100 hover:border-mint-300'
+                                                                }`}
+                                                            title={isOffline ? `${btn.label} (they are offline)` : isRinging ? 'Ringing…' : btn.label}
+                                                            aria-label={btn.label}
+                                                        >
+                                                            <btn.icon className="w-4 h-4" />
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )
+                                    })}
+                                </div>
+                            )}
+                        </section>
+
                         {/* Sent Requests */}
                         {friendsData.sent.length > 0 && (
-                            <section className="opacity-60 grayscale hover:grayscale-0 transition-all">
-                                <h2 className="text-xs font-sans text-[13px] font-medium text-slate-500 uppercase tracking-widest mb-6 border-b border-slate-200/60 shadow-sm pb-2">Sent Friend Requests (Pending)</h2>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <section className="fade-up fade-up-2">
+                                <h2 className="text-sm font-semibold text-slate-700 mb-3">Waiting for their answer</h2>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                     {friendsData.sent.map(f => (
-                                        <div key={f.id} className="p-4 bg-white/80 border border-slate-200/60 shadow-sm flex items-center justify-between">
-                                            <Link href={`/profile/${encodeURIComponent(f.username)}`} className="flex items-center gap-3 hover:opacity-80 transition-opacity">
-                                                <div className="w-10 h-10 rounded-full overflow-hidden bg-gradient-to-tr from-emerald-500 to-teal-600 border border-emerald-400/50 shadow-sm shrink-0 flex items-center justify-center">
-                                                    <img 
-                                                        src={f.profile_image || `https://api.dicebear.com/7.x/adventurer/png?seed=${encodeURIComponent(f.username)}&size=200`} 
-                                                        alt={f.username} 
-                                                        className="w-full h-full object-cover"
-                                                        onError={e => { (e.target as HTMLImageElement).style.display='none'; }}
-                                                    />
-                                                </div>
-                                                <span className="font-bold text-slate-400">{f.username}</span>
+                                        <div key={f.id} className="p-3 pl-4 bg-white/70 border border-sand-200 rounded-2xl flex items-center justify-between gap-3">
+                                            <Link href={`/profile/${encodeURIComponent(f.username)}`} className="flex items-center gap-3 min-w-0 hover:opacity-80 transition-opacity">
+                                                <Avatar name={f.username} image={f.profile_image} className="w-9 h-9 text-sm" />
+                                                <span className="font-medium text-slate-700 truncate">{f.username}</span>
                                             </Link>
                                             <button
                                                 onClick={() => handleFriendAction(f.username, 'cancel')}
-                                                className="text-[10px] font-sans text-[13px] font-medium text-red-400 uppercase tracking-tighter hover:underline"
+                                                className="text-xs font-medium text-coral-800 hover:underline shrink-0 px-2 py-1"
                                             >
-                                                [ Revoke ]
+                                                Cancel request
                                             </button>
                                         </div>
                                     ))}

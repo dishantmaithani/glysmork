@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { fetchApi, getMediaUrl } from '@/lib/api';
 import Link from 'next/link';
+import Header from '@/components/Header';
 import { ArrowLeft, User, Activity, Edit3, AlertTriangle, ShieldCheck, Upload, CheckCircle, X, Camera } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -25,6 +26,7 @@ export default function ProfilePage() {
     const [showAvatarModal, setShowAvatarModal] = useState(false);
     const [avatarTab, setAvatarTab] = useState<'upload' | 'preset'>('upload');
     const [uploadingImage, setUploadingImage] = useState(false);
+    const [failedAvatar, setFailedAvatar] = useState(''); // a picture address that could not be loaded
 
     const PRESET_CATEGORIES = [
         {
@@ -219,25 +221,17 @@ export default function ProfilePage() {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-[#fafaf9] flex items-center justify-center text-slate-900 flex-col gap-6 relative overflow-hidden text-center">
-                <div className="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] rounded-full bg-purple-500/5 blur-[120px] pointer-events-none" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[40vw] h-[40vw] rounded-full bg-cyan-500/5 blur-[100px] pointer-events-none" />
-                
-                <div className="relative">
-                    <div className="w-12 h-12 border-t-2 border-r-2 border-cyan-500 rounded-full animate-spin"></div>
-                    <div className="absolute inset-0 w-12 h-12 border-2 border-slate-200 rounded-full"></div>
-                </div>
-                <p className="text-sm font-bold tracking-[0.2em] text-slate-400 uppercase animate-pulse">Synchronizing Profile Insights</p>
+            <div className="min-h-screen bg-glysmork flex items-center justify-center">
+                <div className="w-8 h-8 border-2 border-slate-200 border-t-slate-700 rounded-full animate-spin" aria-label="Loading your profile" />
             </div>
         );
     }
 
     if (error) {
         return (
-            <div className="min-h-screen bg-[#fafaf9] flex flex-col items-center justify-center text-slate-900 p-8 relative overflow-hidden">
-                <div className="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] rounded-full bg-red-500/5 blur-[120px] pointer-events-none" />
+            <div className="min-h-screen bg-glysmork flex flex-col items-center justify-center text-slate-900 p-8 relative overflow-hidden">
                 
-                <div className="bg-white/80 border border-slate-200/60 shadow-sm p-8 rounded-3xl backdrop-blur-xl max-w-md w-full text-center shadow-2xl relative z-10">
+                <div className="bg-white/80 border border-slate-200/60 shadow-sm p-8 rounded-3xl max-w-md w-full text-center shadow-2xl relative z-10">
                     <div className="w-16 h-16 bg-red-500/10 border border-red-500/20 rounded-2xl flex items-center justify-center mx-auto mb-6">
                         <AlertTriangle className="w-8 h-8 text-red-500" />
                     </div>
@@ -257,18 +251,11 @@ export default function ProfilePage() {
     const avatarSrc = getMediaUrl(rawAvatarSrc);
 
     return (
-        <div className="min-h-screen bg-[#fafaf9] text-slate-900 selection:bg-cyan-500/30 font-sans p-6 md:p-12 relative overflow-hidden pb-32">
+        <div className="min-h-screen bg-glysmork text-slate-900 selection:bg-teal-600/20 font-sans px-4 sm:px-6 pt-24 relative pb-32">
+            <Header />
 
-            <div className="max-w-6xl mx-auto relative z-20">
-                {/* Header */}
-                <div className="flex justify-between items-center mb-12">
-                    <Link href="/dashboard" className="flex items-center gap-2 text-slate-500 hover:text-slate-900 transition-colors font-bold text-xs uppercase px-5 py-2.5 border border-slate-200 rounded-2xl bg-white shadow-sm">
-                        <ArrowLeft className="w-4 h-4" /> Dashboard
-                    </Link>
-                    <h1 className="text-sm font-bold tracking-widest text-slate-400 uppercase border-b border-slate-200 pb-2">
-                        Neural Identity Profile
-                    </h1>
-                </div>
+            <div className="max-w-5xl mx-auto relative z-20">
+                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 mb-6">Your profile</h1>
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
@@ -277,20 +264,21 @@ export default function ProfilePage() {
                         <motion.div
                             initial={{ y: 20, opacity: 0 }}
                             animate={{ y: 0, opacity: 1 }}
-                            className="bg-white/80 backdrop-blur-2xl border border-slate-200/60 p-6 md:p-8 rounded-[24px] md:rounded-[32px] shadow-xl relative overflow-hidden group"
+                            className="bg-white border border-sand-200 p-5 md:p-6 rounded-3xl relative overflow-hidden group"
                         >
                             {/* The Persona Image */}
-                            <div className="aspect-square w-full bg-slate-100 border border-slate-200 rounded-[24px] mb-6 relative overflow-hidden flex items-center justify-center shadow-inner group/avatar">
-                                {avatarSrc ? (
+                            <div className="aspect-square w-full bg-mint-100 border border-mint-200 rounded-2xl mb-5 relative overflow-hidden flex items-center justify-center group/avatar">
+                                {avatarSrc && failedAvatar !== avatarSrc ? (
                                     <img
                                         src={avatarSrc}
-                                        alt="User Avatar"
-                                        className="w-full h-full object-cover mix-blend-luminosity group-hover/avatar:mix-blend-normal transition-all duration-700 scale-105 group-hover/avatar:scale-100"
+                                        alt="Your profile picture"
+                                        width={512} height={512} decoding="async" className="w-full h-full object-cover"
+                                        onError={() => setFailedAvatar(avatarSrc)}
                                     />
                                 ) : (
                                     <div className="text-slate-500 text-xs text-center p-6 flex flex-col items-center gap-3">
                                         <User className="w-12 h-12 opacity-10" />
-                                        <p className="font-medium">Profile visual pending.<br /><span className="text-[10px] opacity-70">Complete onboarding to generate.</span></p>
+                                        <p className="font-medium">No picture yet.<br /><span className="text-[11px]">Take the quiz to get one, or add a photo.</span></p>
                                     </div>
                                 )}
                                 
@@ -300,10 +288,10 @@ export default function ProfilePage() {
                                     className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm opacity-0 group-hover/avatar:opacity-100 transition-all flex items-center justify-center flex-col gap-2 z-20"
                                 >
                                     <Camera className="w-8 h-8 text-white" />
-                                    <span className="text-xs font-bold uppercase tracking-widest text-white">Edit Photo</span>
+                                    <span className="text-sm font-semibold text-white">Change photo</span>
                                 </button>
 
-                                <div className={`absolute top-3 right-3 backdrop-blur-md border shadow-sm px-3 py-1.5 rounded-full flex items-center gap-2 text-[10px] font-bold z-10 ${
+                                <div className={`absolute top-3 right-3 border shadow-sm px-3 py-1.5 rounded-full flex items-center gap-2 text-[10px] font-bold z-10 ${
                                     profileData?.trust_tier === 'A' ? 'bg-green-50/90 text-green-700 border-green-200' :
                                     profileData?.trust_tier === 'B' ? 'bg-amber-50/90 text-amber-700 border-amber-200' :
                                     profileData?.trust_tier === 'C' ? 'bg-orange-50/90 text-orange-700 border-orange-200' :
@@ -382,7 +370,7 @@ export default function ProfilePage() {
                                                     checked={editOfflineSearch}
                                                     onChange={(e) => setEditOfflineSearch(e.target.checked)}
                                                 />
-                                                <div className={`block w-10 h-6 rounded-full transition-colors ${editOfflineSearch ? 'bg-cyan-500' : 'bg-slate-300'}`}></div>
+                                                <div className={`block w-10 h-6 rounded-full transition-colors ${editOfflineSearch ? 'bg-teal-600' : 'bg-slate-300'}`}></div>
                                                 <div className={`dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full transition-transform ${editOfflineSearch ? 'transform translate-x-4' : ''}`}></div>
                                             </div>
                                             <div>
@@ -395,7 +383,7 @@ export default function ProfilePage() {
                                         <button
                                             onClick={handleSave}
                                             disabled={saving}
-                                            className="flex-1 bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-xs py-3.5 rounded-2xl transition-all shadow-[0_0_20px_rgba(34,211,238,0.2)]"
+                                            className="flex-1 bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs py-3.5 rounded-2xl transition-colors"
                                         >
                                             {saving ? 'Saving...' : 'Save Changes'}
                                         </button>
@@ -411,31 +399,31 @@ export default function ProfilePage() {
                                 <div>
                                     <div className="flex flex-wrap justify-between items-start gap-4 mb-6">
                                         <div className="min-w-0 max-w-full">
-                                            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-none mb-2 break-all">{profileData?.user?.username}</h2>
-                                            <div className="text-xs font-bold text-slate-400 flex flex-wrap gap-2 items-center">
+                                            <h2 className="text-2xl font-semibold text-slate-900 tracking-tight leading-tight mb-1 break-all">{profileData?.user?.username}</h2>
+                                            <div className="text-sm text-slate-500 flex flex-wrap gap-2 items-center">
                                                 <span>{profileData?.gender === 'M' ? 'Male' : profileData?.gender === 'F' ? 'Female' : 'Other'}</span>
                                                 <span className="w-1 h-1 bg-slate-200 rounded-full" />
-                                                <span>{profileData?.age} Years Old</span>
+                                                <span>{profileData?.age} years old</span>
                                             </div>
                                             {profileData?.languages?.length > 0 && (
                                                 <div className="flex gap-1.5 mt-3 flex-wrap">
                                                     {profileData.languages.map((l: string) => (
-                                                        <span key={l} className="text-[10px] font-sans font-bold text-slate-500 bg-slate-50 border border-slate-200 px-3 py-1 rounded-lg tracking-wide">{l}</span>
+                                                        <span key={l} className="text-xs font-medium text-teal-800 bg-mint-100 border border-mint-200 px-2.5 py-0.5 rounded-full">{l}</span>
                                                     ))}
                                                 </div>
                                             )}
                                         </div>
                                         <button
                                             onClick={() => setIsEditing(true)}
-                                            className="shrink-0 flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-500 font-bold text-xs uppercase tracking-widest hover:text-slate-900 hover:border-slate-900 transition-all shadow-sm"
+                                            className="shrink-0 flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-sand-300 text-slate-700 font-medium text-sm hover:border-teal-700 hover:text-teal-800 transition-colors"
                                         >
                                             <Edit3 className="w-3.5 h-3.5" />
-                                            <span>Edit Profile</span>
+                                            <span>Edit profile</span>
                                         </button>
                                     </div>
 
-                                    <div className="text-[15px] text-slate-600 leading-relaxed mt-8 border-l-4 border-cyan-500/20 pl-6 py-2 italic font-medium">
-                                        {profileData?.bio || <span className="text-slate-400 font-normal">Complete your bio to stand out.</span>}
+                                    <div className="text-[15px] text-slate-700 leading-relaxed mt-6 border-l-4 border-peach-300 pl-4 py-1">
+                                        {profileData?.bio || <span className="text-slate-500">Add a short bio so people know who you are.</span>}
                                     </div>
                                 </div>
                             )}
@@ -447,80 +435,80 @@ export default function ProfilePage() {
                         <motion.div
                             initial={{ y: 40, opacity: 0 }}
                             animate={{ y: 0, opacity: 1 }}
-                            transition={{ delay: 0.2 }}
-                            className="bg-white/90 backdrop-blur-2xl border border-slate-200/60 p-6 md:p-10 rounded-[24px] md:rounded-[32px] shadow-xl relative overflow-hidden h-full"
+                            transition={{ duration: 0.2 }}
+                            className="bg-white border border-sand-200 p-6 md:p-8 rounded-3xl relative overflow-hidden h-full"
                         >
                             <div className="absolute top-0 right-0 p-8 opacity-[0.03] pointer-events-none">
-                                <Brain className="w-48 h-48 text-indigo-900" />
+                                <Brain className="w-48 h-48 text-teal-900" />
                             </div>
 
-                            <h3 className="text-xs font-bold text-slate-400 tracking-[0.2em] mb-10 pb-4 border-b border-slate-100 flex justify-between items-center uppercase">
-                                <span>Psychological Profile</span>
-                                <span className="text-[9px] text-slate-500 font-bold px-2.5 py-1 border border-slate-200 rounded-full bg-slate-50 shadow-sm">AI Insights</span>
+                            <h3 className="mb-6 pb-4 border-b border-sand-200 flex flex-wrap justify-between items-center gap-2">
+                                <span className="text-lg font-semibold text-slate-900">How the AI sees you</span>
+                                <span className="text-xs text-teal-800 font-medium px-2.5 py-1 rounded-full bg-mint-100 border border-mint-200">From your quiz</span>
                             </h3>
 
                             {Object.keys(psychologicalProfile).length > 0 ? (
-                                <div className="space-y-10 relative z-10">
+                                <div className="space-y-8 relative z-10">
                                     <div>
-                                        <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-6 px-1">Core Neural Traits</h4>
-                                        <div className="flex flex-wrap gap-3">
+                                        <h4 className="text-sm font-semibold text-slate-700 mb-3">Your traits</h4>
+                                        <div className="flex flex-wrap gap-2">
                                             {(psychologicalProfile.core_traits || []).map((trait: string, idx: number) => (
-                                                <span key={idx} className="px-5 py-2.5 bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold rounded-2xl shadow-sm">
+                                                <span key={idx} className={`px-3.5 py-1.5 text-sm font-medium rounded-full border ${["bg-mint-100 border-mint-200 text-teal-800", "bg-peach-100 border-peach-200 text-coral-900", "bg-amber-50 border-amber-200 text-amber-900"][idx % 3]}`}>
                                                     {trait}
                                                 </span>
                                             ))}
                                         </div>
                                     </div>
 
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                        <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200">
-                                            <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4">Communication</h4>
-                                            <p className="text-[14px] text-slate-600 leading-relaxed italic font-medium">
-                                                {psychologicalProfile.communication_style || "Accessing..."}
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div className="bg-mint-50 p-5 rounded-2xl border border-mint-200">
+                                            <h4 className="text-sm font-semibold text-teal-800 mb-2">How you communicate</h4>
+                                            <p className="text-sm text-slate-700 leading-relaxed">
+                                                {psychologicalProfile.communication_style || "Not worked out yet."}
                                             </p>
                                         </div>
-                                        <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200">
-                                            <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4">Attachment</h4>
-                                            <p className="text-[14px] text-slate-600 leading-relaxed italic font-medium">
-                                                {psychologicalProfile.attachment_style || "Determining..."}
+                                        <div className="bg-peach-50 p-5 rounded-2xl border border-peach-200">
+                                            <h4 className="text-sm font-semibold text-coral-900 mb-2">How you connect</h4>
+                                            <p className="text-sm text-slate-700 leading-relaxed">
+                                                {psychologicalProfile.attachment_style || "Not worked out yet."}
                                             </p>
                                         </div>
                                     </div>
 
-                                    <div className="relative">
-                                        <div className="absolute -left-10 top-0 bottom-0 w-1 bg-gradient-to-b from-indigo-500/0 via-indigo-500/20 to-indigo-500/0" />
-                                        <p className="text-lg text-slate-800 leading-loose italic font-medium pl-2">
-                                            "{psychologicalProfile.deep_analysis}"
+                                    {psychologicalProfile.deep_analysis && (
+                                        <p className="text-base text-slate-800 leading-relaxed border-l-4 border-peach-300 pl-4">
+                                            {psychologicalProfile.deep_analysis}
                                         </p>
-                                    </div>
+                                    )}
 
                                     {profileData?.interests && profileData.interests.length > 0 && (
-                                        <div className="pt-8 border-t border-slate-100">
-                                            <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4">Data Tags</h4>
-                                            <div className="flex flex-wrap gap-2.5">
+                                        <div className="pt-6 border-t border-sand-200">
+                                            <h4 className="text-sm font-semibold text-slate-700 mb-3">Your interests</h4>
+                                            <div className="flex flex-wrap gap-2">
                                                 {profileData.interests.map((interest: string, idx: number) => (
-                                                    <span key={idx} className="text-[10px] font-black text-cyan-600 bg-cyan-50 px-3 py-1.5 rounded-xl border border-cyan-100 uppercase tracking-tighter">
-                                                        #{interest}
+                                                    <span key={idx} className="text-sm font-medium text-teal-800 bg-mint-100 px-3 py-1 rounded-full border border-mint-200">
+                                                        {interest}
                                                     </span>
                                                 ))}
                                             </div>
                                         </div>
                                     )}
 
-                                    <div className="pt-8 border-t border-slate-100 mt-4 text-center md:text-left">
+                                    <div className="pt-6 border-t border-sand-200 text-center md:text-left">
                                         <Link
                                             href="/onboarding?retake=true"
-                                            className="inline-flex items-center gap-2 px-8 py-4 bg-slate-900 hover:bg-slate-800 text-white font-black text-[11px] tracking-widest rounded-2xl transition-all shadow-xl hover:-translate-y-0.5 uppercase"
+                                            className="inline-flex items-center gap-2 px-5 py-2.5 bg-teal-900 hover:bg-teal-800 text-white font-semibold text-sm rounded-full transition-colors"
                                         >
-                                            ↻ Recalibrate Analysis
+                                            ↻ Retake the quiz
                                         </Link>
                                     </div>
                                 </div>
                             ) : (
-                                <div className="text-center py-24 text-slate-400 border border-dashed border-slate-200 rounded-[32px] bg-slate-50/50">
-                                    <p className="mb-6 font-bold uppercase tracking-widest text-[11px]">Personality Profile Incomplete</p>
-                                    <Link href="/onboarding" className="inline-block px-10 py-4 bg-white text-slate-600 font-black tracking-widest rounded-2xl border border-slate-200 shadow-lg hover:bg-slate-50 transition-all text-[11px] uppercase">
-                                        Initiate Onboarding
+                                <div className="text-center py-16 px-6 border border-dashed border-sand-300 rounded-3xl bg-mint-50">
+                                    <h4 className="font-semibold text-slate-900 text-lg">Take the quiz to finish your profile</h4>
+                                    <p className="text-sm text-slate-600 mt-1 mb-5 max-w-sm mx-auto">A few questions about you. It&apos;s how Glysmork finds people who fit.</p>
+                                    <Link href="/onboarding" className="inline-flex items-center gap-2 px-5 py-2.5 bg-coral-700 hover:bg-coral-800 text-white font-semibold text-sm rounded-full transition-colors">
+                                        Take the quiz
                                     </Link>
                                 </div>
                             )}
@@ -565,12 +553,12 @@ export default function ProfilePage() {
                             </div>
 
                             {avatarTab === 'upload' ? (
-                                <div className="flex flex-col items-center justify-center border-2 border-dashed border-slate-200 rounded-[24px] p-8 text-center bg-slate-50 relative group cursor-pointer hover:border-cyan-500 hover:bg-cyan-50/50 transition-all">
+                                <div className="flex flex-col items-center justify-center border-2 border-dashed border-slate-200 rounded-[24px] p-8 text-center bg-slate-50 relative group cursor-pointer hover:border-teal-600 hover:bg-mint-50/50 transition-all">
                                     {uploadingImage ? (
-                                        <div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin" />
+                                        <div className="w-8 h-8 border-2 border-teal-600 border-t-transparent rounded-full animate-spin" />
                                     ) : (
                                         <>
-                                            <Upload className="w-8 h-8 text-slate-400 group-hover:text-cyan-500 mb-4 transition-colors" />
+                                            <Upload className="w-8 h-8 text-slate-400 group-hover:text-teal-700 mb-4 transition-colors" />
                                             <p className="text-sm font-bold text-slate-600 mb-1">Click to browse</p>
                                             <p className="text-xs text-slate-400">PNG, JPG up to 5MB</p>
                                         </>
@@ -612,7 +600,7 @@ export default function ProfilePage() {
                                                 onClick={() => handlePresetSelect(preset.url)}
                                                 disabled={uploadingImage}
                                                 title={preset.label}
-                                                className="aspect-square rounded-2xl bg-slate-100 overflow-hidden relative group hover:ring-4 hover:ring-cyan-500 transition-all"
+                                                className="aspect-square rounded-2xl bg-slate-100 overflow-hidden relative group hover:ring-4 hover:ring-teal-600 transition-all"
                                             >
                                                 <img src={preset.url} alt={preset.label} className="w-full h-full object-cover" />
                                                 <div className="absolute inset-0 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 bg-slate-900/60 transition-opacity gap-1">

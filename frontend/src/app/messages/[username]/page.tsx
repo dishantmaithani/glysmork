@@ -3,8 +3,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Send, Phone, PhoneOff, Video, VideoOff, CheckCheck, Trash2, UserPlus, Check, MoreHorizontal, ShieldAlert, Download } from 'lucide-react';
+import { ArrowLeft, Send, Phone, PhoneOff, Video, VideoOff, CheckCheck, Trash2, UserPlus, Check, MoreHorizontal, MoreVertical, ShieldAlert, Download } from 'lucide-react';
 import Link from 'next/link';
+import Avatar from '@/components/Avatar';
 import { useCall } from '@/components/CallProvider';
 import { fetchApi, getMediaUrl, getWsBase, API_BASE_URL } from '@/lib/api';
 
@@ -44,6 +45,8 @@ export default function DMPage() {
     const [friendStatus, setFriendStatus] = useState<'none' | 'pending' | 'accepted'>('none');
     const [isFriendOnline, setIsFriendOnline] = useState(false);
     const [contextMenu, setContextMenu] = useState<{ id: number; x: number; y: number } | null>(null);
+    const [showMore, setShowMore] = useState(false);
+    const messageBoxRef = useRef<HTMLTextAreaElement>(null);
 
     const bottomRef = useRef<HTMLDivElement>(null);
     const wsRef = useRef<WebSocket | null>(null);
@@ -393,31 +396,32 @@ export default function DMPage() {
     }, [messages, peerTyping]);
 
     const friendInitial = friend.replace('session_', '').charAt(0).toUpperCase();
+    const runSafetyCheck = () => {
+        if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+            wsRef.current.send(JSON.stringify({ type: 'manual_analyze_chat' }));
+        }
+    };
 
     return (
-        <div className="flex flex-col h-screen bg-[#fafaf9] text-slate-900 font-sans" onClick={() => setContextMenu(null)}>
+        <div className="flex flex-col h-screen bg-cream text-slate-900 font-sans selection:bg-teal-600/20" onClick={() => { setContextMenu(null); setShowMore(false); }}>
             {/* ── Header ── */}
-            <div className="flex items-center gap-3 px-4 py-3 bg-white/80 backdrop-blur-2xl border-b border-slate-200/60 sticky top-0 z-20 shadow-sm">
-                <button onClick={() => window.history.length > 2 ? router.back() : router.push('/dashboard')} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
+            <div className="flex items-center gap-2 sm:gap-3 px-2 sm:px-4 py-3 bg-white border-b border-sand-200 sticky top-0 z-20">
+                <button onClick={() => window.history.length > 2 ? router.back() : router.push('/dashboard')} aria-label="Back" className="p-2 hover:bg-sand-100 rounded-full transition-colors shrink-0">
                     <ArrowLeft className="w-5 h-5 text-slate-600" />
                 </button>
                 <Link href={`/profile/${encodeURIComponent(friend.replace('session_', ''))}`} className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className="relative">
-                        <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-900 flex items-center justify-center font-bold text-white text-sm shadow-sm">
-                            {friendProfileImage ? (
-                                <img src={getMediaUrl(friendProfileImage)} alt={friend} className="w-full h-full object-cover" />
-                            ) : (
-                                <span>{friendInitial}</span>
-                            )}
-                        </div>
-                        {isFriendOnline && <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-400 border-2 border-white shadow-sm" />}
-                    </div>
+                    <span className="relative shrink-0">
+                        <Avatar name={friend.replace('session_', '')} image={friendProfileImage} className="w-10 h-10 text-sm" />
+                        {isFriendOnline && <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-green-500 border-2 border-white" />}
+                    </span>
                     <div className="flex-1 min-w-0">
-                        <h2 className="font-bold text-[15px] uppercase tracking-wide text-slate-800 truncate">{friend.replace('session_', 'Guest ')}</h2>
-                        <p className="text-[12px] font-medium text-slate-500">{roomName?.startsWith('session_') ? 'Discovery Session' : 'Direct Message'}</p>
+                        <h2 className="font-semibold text-[15px] text-slate-900 truncate">{friend.replace('session_', 'Guest ')}</h2>
+                        <p className={`text-xs truncate ${isFriendOnline ? 'text-green-700' : 'text-slate-500'}`}>
+                            {isFriendOnline ? 'Online now' : roomName?.startsWith('session_') ? 'Chat from a search' : 'Direct message'}
+                        </p>
                     </div>
                 </Link>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                     {!roomName?.startsWith('session_') && (
                         <button
                             onClick={async () => {
@@ -430,31 +434,54 @@ export default function DMPage() {
                                     setFriendStatus('pending');
                                 } catch { }
                             }}
-                            className={`p-2 rounded-full transition-colors ${friendStatus === 'accepted' ? 'text-emerald-500 bg-emerald-50' : friendStatus === 'pending' ? 'text-amber-500' : 'text-slate-500 hover:bg-slate-100'}`}
+                            title={friendStatus === 'accepted' ? 'Connected' : friendStatus === 'pending' ? 'Request sent' : 'Connect'}
+                            aria-label={friendStatus === 'accepted' ? 'Connected' : friendStatus === 'pending' ? 'Request sent' : 'Connect'}
+                            className={`p-2 rounded-full transition-colors ${friendStatus === 'accepted' ? 'text-teal-700 bg-mint-100' : friendStatus === 'pending' ? 'text-amber-600' : 'text-slate-600 hover:bg-sand-100'}`}
                         >
                             {friendStatus === 'accepted' ? <Check className="w-5 h-5" /> : <UserPlus className="w-5 h-5" />}
                         </button>
                     )}
-                    <button 
-                        onClick={() => {
-                            if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-                                wsRef.current.send(JSON.stringify({ type: 'manual_analyze_chat' }));
-                            }
-                        }} 
-                        className="p-2 text-rose-500 hover:bg-rose-50 rounded-full transition-colors"
-                        title="AI Analysis"
+                    <button onClick={() => startCall(friend.replace('session_', ''), 'audio', roomName || undefined)} title="Voice call" aria-label="Voice call" className="p-2 text-teal-800 hover:bg-mint-100 rounded-full transition-colors"><Phone className="w-5 h-5" /></button>
+                    <button onClick={() => startCall(friend.replace('session_', ''), 'video', roomName || undefined)} title="Video call" aria-label="Video call" className="p-2 text-teal-800 hover:bg-mint-100 rounded-full transition-colors"><Video className="w-5 h-5" /></button>
+
+                    {/* Less-used actions: shown as icons on bigger screens, in a small menu on phones
+                        (five icons in a row left no room for the person's name). */}
+                    <button
+                        onClick={runSafetyCheck}
+                        className="hidden sm:block p-2 text-rose-500 hover:bg-rose-50 rounded-full transition-colors"
+                        title="Safety check of this chat"
+                        aria-label="Safety check of this chat"
                     >
                         <ShieldAlert className="w-5 h-5" />
                     </button>
-                    <button 
-                        onClick={handleDownloadTranscript} 
-                        className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-full transition-colors"
-                        title="Download Transcript"
+                    <button
+                        onClick={handleDownloadTranscript}
+                        className="hidden sm:block p-2 text-slate-600 hover:text-slate-900 hover:bg-sand-100 rounded-full transition-colors"
+                        title="Download this chat"
+                        aria-label="Download this chat"
                     >
                         <Download className="w-5 h-5" />
                     </button>
-                    <button onClick={() => startCall(friend.replace('session_', ''), 'audio', roomName || undefined)} className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-full transition-colors"><Phone className="w-5 h-5" /></button>
-                    <button onClick={() => startCall(friend.replace('session_', ''), 'video', roomName || undefined)} className="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-full transition-colors"><Video className="w-5 h-5" /></button>
+                    <div className="relative sm:hidden">
+                        <button
+                            onClick={(e) => { e.stopPropagation(); setShowMore(v => !v); }}
+                            aria-label="More actions"
+                            aria-expanded={showMore}
+                            className="p-2 text-slate-600 hover:bg-sand-100 rounded-full transition-colors"
+                        >
+                            <MoreVertical className="w-5 h-5" />
+                        </button>
+                        {showMore && (
+                            <div className="absolute right-0 top-full mt-1 w-52 bg-white border border-sand-200 rounded-xl shadow-lg py-1 z-30">
+                                <button onClick={runSafetyCheck} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-slate-700 hover:bg-sand-100 text-left">
+                                    <ShieldAlert className="w-4 h-4 text-rose-500" /> Safety check
+                                </button>
+                                <button onClick={handleDownloadTranscript} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-slate-700 hover:bg-sand-100 text-left">
+                                    <Download className="w-4 h-4" /> Download this chat
+                                </button>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
 
@@ -465,18 +492,34 @@ export default function DMPage() {
                         <button 
                             onClick={() => loadMessages(nextCursor)}
                             disabled={loadingMore}
-                            className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 uppercase tracking-widest flex items-center gap-2 bg-white px-4 py-2 border border-slate-200 rounded-full shadow-sm transition-colors"
+                            className="text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center gap-2 bg-white px-4 py-2 border border-sand-200 rounded-full transition-colors"
                         >
-                            {loadingMore ? 'Syncing...' : 'Older messages'}
+                            {loadingMore ? 'Loading…' : 'Older messages'}
                             <MoreHorizontal className="w-3 h-3" />
                         </button>
                     </div>
                 )}
 
                 {loading ? (
-                    <div className="flex justify-center py-10 opacity-40"><div className="w-6 h-6 border-2 border-t-slate-800 rounded-full animate-spin" /></div>
+                    <div className="flex justify-center py-10"><div className="w-6 h-6 border-2 border-sand-300 border-t-teal-700 rounded-full animate-spin" aria-label="Loading messages" /></div>
                 ) : (
                     <>
+                        {/* Nothing sent yet: a friendly start instead of a blank screen */}
+                        {messages.length === 0 && (
+                            <div className="flex flex-col items-center text-center py-10 px-4 fade-up">
+                                <Avatar name={friend.replace('session_', '')} image={friendProfileImage} className="w-16 h-16 text-xl mb-3" />
+                                <p className="font-semibold text-slate-900">Say hi to {friend.replace('session_', 'Guest ')}</p>
+                                <p className="text-sm text-slate-600 mt-1 max-w-xs">This is the start of your chat. A short hello is enough.</p>
+                                <div className="flex flex-wrap justify-center gap-2 mt-4">
+                                    {['Hi! 👋', 'What are you working on these days?', 'What brought you to Glysmork?'].map(t => (
+                                        <button key={t} onClick={() => { setInput(t); messageBoxRef.current?.focus(); }}
+                                            className="text-sm text-teal-800 bg-white border border-mint-300 rounded-full px-3 py-1.5 hover:bg-mint-100 transition-colors">
+                                            {t}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                         {messages.map((msg, idx) => {
                             const isMe = msg.sender === myUsername;
                             const isDeleted = msg.deletedForEveryone;
@@ -493,7 +536,7 @@ export default function DMPage() {
                                                 <Icon className="w-4 h-4" />
                                             </div>
                                             <div className="flex flex-col">
-                                                <span className="text-[12px] font-bold text-slate-800 uppercase tracking-wider">
+                                                <span className="text-[13px] font-semibold text-slate-800 first-letter:uppercase">
                                                     {msg.call_mode} call {msg.call_status}
                                                 </span>
                                                 <span className="text-[11px] font-medium text-slate-500 flex items-center gap-2 mt-0.5">
@@ -509,28 +552,22 @@ export default function DMPage() {
                                 <motion.div key={msg.client_id || msg.id || idx} initial={{ opacity: 0, x: isMe ? 10 : -10 }} animate={{ opacity: 1, x: 0 }} className={`flex items-end gap-2 ${isMe ? 'justify-end' : 'justify-start'}`}>
                                     {/* Avatar for incoming messages */}
                                     {!isMe && (
-                                        <div className="w-7 h-7 rounded-full overflow-hidden bg-slate-900 flex items-center justify-center shrink-0 mb-1 shadow-sm">
-                                            {friendProfileImage ? (
-                                                <img src={getMediaUrl(friendProfileImage)} alt={friend} className="w-full h-full object-cover" />
-                                            ) : (
-                                                <span className="text-white text-[10px] font-black">{friendInitial}</span>
-                                            )}
-                                        </div>
+                                        <Avatar name={friend.replace('session_', '')} image={friendProfileImage} className="w-7 h-7 text-[10px] mb-1" />
                                     )}
                                     <div 
                                         className={`max-w-[70%] flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
                                         onContextMenu={(e) => { if (isMe && !isDeleted) { e.preventDefault(); setContextMenu({ id: msg.id, x: e.clientX, y: e.clientY }); } }}
                                     >
-                                        <div className={`px-5 py-3 text-[15px] leading-relaxed shadow-sm ${isDeleted ? 'bg-slate-100 text-slate-500 italic rounded-[24px]' : isMe ? 'bg-slate-900 text-white rounded-[24px] rounded-br-sm' : 'bg-white text-slate-800 border border-slate-200/60 rounded-[24px] rounded-bl-sm'}`}>
+                                        <div className={`px-4 py-2.5 text-[15px] leading-relaxed ${isDeleted ? 'bg-sand-100 text-slate-500 italic rounded-[24px]' : isMe ? 'bg-teal-700 text-white rounded-[24px] rounded-br-sm' : 'bg-white text-slate-800 border border-sand-200 rounded-[24px] rounded-bl-sm'}`}>
                                             {msg.text}
                                         </div>
                                         <div className="flex items-center gap-1.5 mt-1.5 px-2">
-                                            <span className="text-[11px] font-medium text-slate-400">
+                                            <span className="text-[11px] text-slate-500">
                                                 {msg.timestamp}
                                             </span>
                                             {isMe && !isDeleted && (
                                                 msg.status === 'read' ? (
-                                                    <CheckCheck className="w-[14px] h-[14px] text-emerald-500" />
+                                                    <CheckCheck className="w-[14px] h-[14px] text-teal-600" />
                                                 ) : (
                                                     <Check className="w-[14px] h-[14px] text-slate-400" />
                                                 )
@@ -555,9 +592,10 @@ export default function DMPage() {
             </div>
 
             {/* ── Input bar ── */}
-            <div className="p-4 bg-white/90 backdrop-blur-2xl border-t border-slate-200/60 z-20">
-                <div className="flex items-end gap-3 bg-[#fafaf9] rounded-[24px] px-4 py-2 border border-slate-200 focus-within:border-slate-400 focus-within:shadow-sm transition-all shadow-inner">
+            <div className="p-3 sm:p-4 bg-white border-t border-sand-200 z-20">
+                <div className="flex items-end gap-2 bg-sand-100 rounded-[24px] pl-4 pr-2 py-1.5 border border-sand-200 focus-within:border-teal-600 focus-within:bg-white transition-colors">
                     <textarea
+                        ref={messageBoxRef}
                         value={input}
                         onChange={e => {
                             setInput(e.target.value);
@@ -568,9 +606,9 @@ export default function DMPage() {
                         onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }}
                         placeholder="Type a message..."
                         rows={1}
-                        className="flex-1 bg-transparent text-[15px] font-medium text-slate-800 placeholder-slate-400 p-2 focus:outline-none resize-none max-h-32"
+                        aria-label="Type a message" className="flex-1 bg-transparent text-[15px] text-slate-900 placeholder-slate-500 p-2 focus:outline-none resize-none max-h-32"
                     />
-                    <button onClick={sendMessage} disabled={!input.trim() || sending} className="p-3 mb-0.5 bg-slate-900 text-white rounded-full disabled:opacity-40 disabled:bg-slate-300 hover:bg-slate-800 hover:-translate-y-0.5 transition-all shadow-md">
+                    <button onClick={sendMessage} disabled={!input.trim() || sending} aria-label="Send" className="p-3 mb-0.5 bg-coral-700 text-white rounded-full disabled:opacity-40 disabled:bg-slate-300 hover:bg-coral-800 transition-colors">
                         <Send className="w-4 h-4" />
                     </button>
                 </div>

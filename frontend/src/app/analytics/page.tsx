@@ -45,11 +45,9 @@ export default function AnalyticsPage() {
     const maxJoins = data ? Math.max(...data.growth_trends.map(t => t.joins), 1) : 1;
 
     return (
-        <main className="min-h-screen relative bg-gradient-to-br from-[#dcedec] via-[#f3f0e8] to-[#fadac0] text-slate-900 overflow-hidden font-sans">
+        <main className="min-h-screen relative bg-glysmork text-slate-900 overflow-hidden font-sans">
             {/* Sophisticated Ambient Glows */}
             <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-                <div className="absolute top-[5%] right-[5%] w-[600px] h-[600px] bg-white/60 blur-[120px] rounded-full mix-blend-overlay" />
-                <div className="absolute bottom-[-10%] left-[-5%] w-[500px] h-[500px] bg-indigo-50/50 blur-[100px] rounded-full mix-blend-multiply" />
             </div>
 
             <Header />
@@ -68,7 +66,7 @@ export default function AnalyticsPage() {
 
                 {loading ? (
                     <div className="flex flex-col items-center justify-center h-[60vh]">
-                        <div className="w-12 h-12 border-2 border-t-cyan-500 border-r-purple-500 border-b-cyan-500 border-l-transparent animate-spin rounded-full mb-4" />
+                        <div className="w-12 h-12 border-2 border-t-teal-600 border-r-teal-600 border-b-teal-600 border-l-transparent animate-spin rounded-full mb-4" />
                         <span className="text-xs text-slate-500 animate-pulse uppercase tracking-widest font-bold">Accessing Neural Logs...</span>
                     </div>
                 ) : data && (
@@ -93,10 +91,10 @@ export default function AnalyticsPage() {
                         </div>
 
                         {/* Growth Chart */}
-                        <div className="lg:col-span-8 bg-white/80 backdrop-blur-2xl border border-white p-5 sm:p-8 rounded-[24px] sm:rounded-[32px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] relative overflow-hidden">
+                        <div className="lg:col-span-8 bg-white/80 border border-white p-5 sm:p-8 rounded-[24px] sm:rounded-[32px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] relative overflow-hidden">
                             <div className="flex justify-between items-center mb-10">
                                 <h3 className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400">
-                                    <TrendingUp className="w-4 h-4 text-sky-400" /> Join Velocity (7 Days)
+                                    <TrendingUp className="w-4 h-4 text-teal-600" /> Join Velocity (7 Days)
                                 </h3>
                                 <div className="text-[9px] font-bold text-slate-300 uppercase tracking-widest px-2 py-0.5 border border-slate-100 rounded-full">Realtime</div>
                             </div>
@@ -108,7 +106,7 @@ export default function AnalyticsPage() {
                                             <motion.div 
                                                 initial={{ height: 0 }}
                                                 animate={{ height: `${(day.joins / maxJoins) * 100}%` }}
-                                                className="w-full bg-slate-900 rounded-t-lg relative"
+                                                className="w-full bg-teal-700 rounded-t-lg relative"
                                             >
                                                 <div className="absolute -top-7 left-1/2 -translate-x-1/2 text-[11px] font-bold text-slate-900 opacity-0 group-hover/bar:opacity-100 transition-all bg-white shadow-sm border border-slate-100 px-2 py-0.5 rounded-full whitespace-nowrap">
                                                     +{day.joins}
@@ -130,7 +128,7 @@ export default function AnalyticsPage() {
                         </div>
 
                         {/* Gender Diversity */}
-                        <div className="lg:col-span-4 bg-white/80 backdrop-blur-2xl border border-white p-5 sm:p-8 rounded-[24px] sm:rounded-[32px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)]">
+                        <div className="lg:col-span-4 bg-white/80 border border-white p-5 sm:p-8 rounded-[24px] sm:rounded-[32px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)]">
                             <h3 className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 mb-8">
                                 <PieChart className="w-4 h-4 text-rose-400" /> network demographics
                             </h3>
@@ -151,9 +149,9 @@ export default function AnalyticsPage() {
 
                         {/* Interests & Expertise */}
                         <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div className="bg-white/80 backdrop-blur-2xl border border-white p-5 sm:p-8 rounded-[24px] sm:rounded-[32px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)]">
+                            <div className="bg-white/80 border border-white p-5 sm:p-8 rounded-[24px] sm:rounded-[32px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)]">
                                 <h3 className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 mb-8">
-                                    <Brain className="w-4 h-4 text-sky-400" /> Hot Interests
+                                    <Brain className="w-4 h-4 text-teal-600" /> Hot Interests
                                 </h3>
                                 <div className="flex flex-wrap gap-2">
                                     {Object.entries(data.top_interests).map(([interest, count]) => (
@@ -167,15 +165,15 @@ export default function AnalyticsPage() {
                                     )}
                                 </div>
                             </div>
-                            <div className="bg-white/80 backdrop-blur-2xl border border-white p-5 sm:p-8 rounded-[24px] sm:rounded-[32px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)]">
+                            <div className="bg-white/80 border border-white p-5 sm:p-8 rounded-[24px] sm:rounded-[32px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)]">
                                 <h3 className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 mb-8">
-                                    <Cpu className="w-4 h-4 text-purple-400" /> Core Expertise
+                                    <Cpu className="w-4 h-4 text-teal-600" /> Core Expertise
                                 </h3>
                                 <div className="flex flex-wrap gap-2">
                                     {Object.entries(data.top_expertise).map(([exp, count]) => (
                                         <div key={exp} className="px-3 py-1.5 bg-slate-50 border border-slate-100 rounded-xl flex items-center gap-2">
                                             <span className="text-[11px] font-black uppercase tracking-tight text-slate-700">{exp}</span>
-                                            <span className="text-[10px] font-bold text-purple-400/70 bg-white px-1.5 py-0.5 rounded-lg shadow-sm border border-slate-50">{count}</span>
+                                            <span className="text-[10px] font-bold text-teal-600/70 bg-white px-1.5 py-0.5 rounded-lg shadow-sm border border-slate-50">{count}</span>
                                         </div>
                                     ))}
                                     {Object.keys(data.top_expertise).length === 0 && (
@@ -194,15 +192,15 @@ export default function AnalyticsPage() {
 
 function MetricCard({ icon, label, value, color, subValue }: { icon: React.ReactNode, label: string, value: string | number, color: string, subValue?: string }) {
     const colorClasses: Record<string, string> = {
-        cyan: "bg-sky-50 text-sky-500 border-sky-100",
-        purple: "bg-purple-50 text-purple-500 border-purple-100",
+        cyan: "bg-mint-50 text-teal-700 border-mint-200",
+        purple: "bg-mint-50 text-teal-700 border-mint-200",
         green: "bg-green-50 text-green-500 border-green-100",
         rose: "bg-rose-50 text-rose-500 border-rose-100",
         white: "bg-slate-50 text-slate-500 border-slate-100"
     };
 
     return (
-        <div className={`bg-white/80 backdrop-blur-2xl border border-white p-5 sm:p-8 rounded-[24px] sm:rounded-[32px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] group hover:-translate-y-1 transition-all duration-300`}>
+        <div className={`bg-white/80 border border-white p-5 sm:p-8 rounded-[24px] sm:rounded-[32px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] group hover:-translate-y-1 transition-all duration-300`}>
             <div className="flex justify-between items-start mb-6">
                 <div className={`p-3 rounded-2xl border ${colorClasses[color]}`}>
                     {icon}

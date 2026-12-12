@@ -241,6 +241,9 @@ class AIOnboardingQuizView(APIView):
                 profile.weekly_quiz_attempts += 1
                 profile.is_verified = True  # Mark them as verified so they appear in matchmaking
                 profile.save()
+                # Download the avatar once so profile pages don't wait ~8 s on pollinations.ai
+                from users.persona_image import cache_persona_image_later
+                cache_persona_image_later(profile.id, pollinations_url)
 
                 # Recalculate trust score to ensure it reflects the latest baseline
                 from users.trust import calculate_trust_score
