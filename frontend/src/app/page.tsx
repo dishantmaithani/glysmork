@@ -6,13 +6,13 @@ import Link from 'next/link';
 import AnimatedPlaceholder from '@/components/AnimatedPlaceholder';
 
 const EXAMPLES = [
-  'a Python developer who loves chess',
-  'a co-founder for a fintech idea',
-  'someone to practise English with',
-  'a designer to build an app with',
+  'someone to watch IPL matches with',
+  'an anime fan to discuss shows with',
+  'someone to talk to late at night',
+  'a foodie to share street-food spots with',
 ];
 
-const IDEAS = ['🚀 Co-founders', '🎨 Designers', '💻 Developers', '📚 Study buddies', '🗣️ Language partners', '🏃 Fitness partners', '🎵 Musicians', '🎮 Gamers'];
+const IDEAS = ['Late-night talks', 'Cricket buddies', 'Foodies', 'Meme lovers', 'Music lovers', 'Anime fans', 'Vent buddies', 'Gamers'];
 
 const STEPS = [
   {
@@ -20,7 +20,7 @@ const STEPS = [
     tile: 'bg-mint-200 text-teal-800',
     num: 'text-mint-300',
     title: 'Describe who you need',
-    text: 'In your own words, like “a designer to build an app with” or “someone to practise English with”.',
+    text: 'In your own words, like “someone to watch IPL matches with” or “an anime fan to discuss shows with”.',
   },
   {
     icon: Brain,
@@ -39,9 +39,9 @@ const STEPS = [
 ];
 
 const PREVIEW = [
-  { initials: 'BD', avatar: 'bg-teal-700 text-white', why: 'Backend developer, plays chess on weekends', tag: 'Python · system design', match: 'Strong match', tone: 'text-teal-800 bg-mint-100' },
-  { initials: 'ML', avatar: 'bg-peach-200 text-coral-900', why: 'ML researcher, into chess and astronomy', tag: 'Machine learning · chess', match: 'Good match', tone: 'text-coral-800 bg-peach-100' },
-  { initials: 'JS', avatar: 'bg-amber-200 text-amber-900', why: 'JavaScript developer, learning Python', tag: 'Web development', match: 'Partial match', tone: 'text-slate-600 bg-sand-100' },
+  { initials: 'RK', avatar: 'bg-teal-700 text-white', why: 'Never misses an IPL match, loves street food', tag: 'Cricket · food', match: 'Strong match', tone: 'text-teal-800 bg-mint-100' },
+  { initials: 'AN', avatar: 'bg-peach-200 text-coral-900', why: 'Watches cricket on weekends, into anime', tag: 'Cricket · anime', match: 'Good match', tone: 'text-coral-800 bg-peach-100' },
+  { initials: 'SM', avatar: 'bg-amber-200 text-amber-900', why: 'Football fan, up for late-night talks', tag: 'Sports · chatting', match: 'Partial match', tone: 'text-slate-600 bg-sand-100' },
 ];
 
 export default function Home() {

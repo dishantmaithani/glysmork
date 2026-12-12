@@ -108,7 +108,7 @@ def api_chat(req: ChatRequest, db: Session = Depends(get_db),
     
     # Handle the opening question (empty message = user just arrived)
     if not req.message.strip():
-        opening_question = "Hi! What brings you to Glysmork? For example: making friends, finding a co-founder, learning something, or just chatting."
+        opening_question = "Hi! What brings you to Glysmork? For example: making friends, talking about cricket or anime, or just chatting."
         return {
             "reply": opening_question,
             "is_complete": False
