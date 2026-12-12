@@ -98,6 +98,9 @@ def api_identify_buckets(req: IdentifyBucketsRequest, db: Session = Depends(get_
     }
 
 
+MAX_ANSWERS = 6  # the chat ends after this many answers
+
+
 @app.post("/onboarding/chat")
 def api_chat(req: ChatRequest, db: Session = Depends(get_db),
              user_id: int = Depends(current_user_id)):
@@ -105,7 +108,7 @@ def api_chat(req: ChatRequest, db: Session = Depends(get_db),
     
     # Handle the opening question (empty message = user just arrived)
     if not req.message.strip():
-        opening_question = "What brings you here today? Tell us a little about what you're looking for — there's no right or wrong answer."
+        opening_question = "Hi! What brings you to Glysmork? For example: making friends, finding a co-founder, learning something, or just chatting."
         return {
             "reply": opening_question,
             "is_complete": False
@@ -114,12 +117,22 @@ def api_chat(req: ChatRequest, db: Session = Depends(get_db),
     user_buckets = db.query(Bucket).filter(Bucket.is_default == True).limit(3).all()
     guidelines = [b.guidelines for b in user_buckets]
     
-    reply = get_chat_response(req.message, req.conversation_history, guidelines)
-    
-    return {
-        "reply": reply,
-        "is_complete": "CONVERSATION_COMPLETE" in reply
-    }
+    history = list(req.conversation_history or [])
+    # The page sends the history including this message; don't give it to the AI twice.
+    if history and history[-1].get("role") == "user" and history[-1].get("content") == req.message:
+        history = history[:-1]
+
+    # Always finish after MAX_ANSWERS answers, even if the AI keeps asking.
+    answers = sum(1 for h in history if h.get("role") == "user") + 1
+    if answers >= MAX_ANSWERS:
+        return {"reply": "", "is_complete": True}
+
+    reply = (get_chat_response(req.message, history, guidelines) or "").strip()
+    if "CONVERSATION_COMPLETE" in reply:
+        return {"reply": "", "is_complete": True}
+    if not reply:
+        reply = "Tell me a bit more about what you'd like to get from Glysmork."
+    return {"reply": reply, "is_complete": False}
 
 
 @app.post("/onboarding/extract")

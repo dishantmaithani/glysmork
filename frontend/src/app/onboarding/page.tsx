@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Loader2, ShieldAlert, Sparkles, ChevronLeft } from 'lucide-react';
+import { ArrowRight, Loader2, Sparkles, X, Search, Users, FileText, Clock } from 'lucide-react';
 import { fetchApi } from '@/lib/api';
+import Logo from '@/components/Logo';
 
-type Message = { role: 'model' | 'user'; text: string; isCrisis?: boolean };
+type Message = { role: 'model' | 'user'; text: string };
 
 const getOnboardingUrl = () => {
     if (typeof window !== 'undefined') {
@@ -18,407 +18,307 @@ const getOnboardingUrl = () => {
     return process.env.NEXT_PUBLIC_ONBOARDING_URL || 'http://localhost:8081';
 };
 
-const getApiBaseUrl = () => {
-    if (typeof window !== 'undefined') {
-        const hostname = window.location.hostname;
-        if (hostname !== 'localhost' && hostname !== '127.0.0.1' && !hostname.startsWith('192.168.')) {
-            return (process.env.NEXT_PUBLIC_API_URL || 'https://api.glysmork.com/api').replace('/api', '');
-        }
-    }
-    return (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api').replace('/api', '');
-};
-
 const ONBOARDING_URL = getOnboardingUrl();
 
-// The onboarding service now requires the same JWT as the Django API (it no longer trusts user_id).
+// The onboarding service requires the same sign-in token as the main API.
 const onboardingHeaders = (): Record<string, string> => {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
     if (token) headers['Authorization'] = `Bearer ${token}`;
     return headers;
 };
-const API_BASE = getApiBaseUrl();
 
-/**
- * The GLYSMORK heading, with one letter lit up at a time. It keeps its own timer,
- * so only these eight letters redraw each second (before, the whole quiz page did).
- */
-function BrandLetters() {
-    const [activeIndex, setActiveIndex] = useState(0);
-    useEffect(() => {
-        const interval = setInterval(() => setActiveIndex(p => (p + 1) % 8), 1000);
-        return () => clearInterval(interval);
-    }, []);
-    return (
-        <h1 className="text-3xl font-black tracking-[0.3em] flex gap-1.5 mb-8" aria-label="Glysmork">
-            {['G', 'L', 'Y', 'S', 'M', 'O', 'R', 'K'].map((l, i) => (
-                <span key={i} aria-hidden className={`transition-all duration-500 inline-block ${i === activeIndex
-                        ? 'text-teal-700 scale-125 -translate-y-1'
-                        : 'text-slate-400'
-                    }`}>{l}</span>
-            ))}
-        </h1>
-    );
-}
+const TOTAL = 6;        // the chat ends after this many answers (the server enforces it too)
+const MIN_TO_FINISH = 3; // "Finish now" appears after this many answers
+
+const getUsername = () => {
+    try { return JSON.parse(localStorage.getItem('user') || '{}')?.username ?? null; }
+    catch { return null; }
+};
 
 export default function OnboardingChat() {
+    const router = useRouter();
+    const [started, setStarted] = useState(false);
     const [messages, setMessages] = useState<Message[]>([]);
     const [input, setInput] = useState('');
-    const [step, setStep] = useState(0);
     const [loading, setLoading] = useState(false);
-    const [inCrisis, setInCrisis] = useState(false);
-    const [finalQuestion, setFinalQuestion] = useState<string | null>(null);
-    const [isAnalyzing, setIsAnalyzing] = useState(false);
-    const [capDetected, setCapDetected] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [lastFailed, setLastFailed] = useState<Message[] | null>(null);
+    const [building, setBuilding] = useState(false);
     const bottomRef = useRef<HTMLDivElement | null>(null);
-    const didInit = useRef(false); // prevent React StrictMode double-call
-    const router = useRouter();
+    const inputRef = useRef<HTMLInputElement | null>(null);
 
-    // Auto-scroll
+    const answers = messages.filter(m => m.role === 'user').length;
+
     useEffect(() => {
         bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [messages, loading]);
+    }, [messages, loading, error]);
 
-    // Legacy full-screen background effect removed in favor of clean component styling.
-
-    // Guard: if user already completed onboarding, skip to dashboard. Otherwise fire opening question.
+    // Signed out → sign in. Profile already built (and not a retake) → dashboard.
     useEffect(() => {
         const username = getUsername();
-
-        const fireOpener = () => {
-            if (didInit.current) return;
-            didInit.current = true;
-            askAI('', []);
-        };
-
-        if (!username) {
-            window.location.href = '/login';
-            return;
-        }
-
-        // Allow retake if ?retake=true is in the URL
-        const urlParams = new URLSearchParams(window.location.search);
-        const isRetake = urlParams.get('retake') === 'true';
-
+        if (!username) { window.location.href = '/login'; return; }
+        const isRetake = new URLSearchParams(window.location.search).get('retake') === 'true';
+        if (isRetake) return;
         fetchApi(`/users/profile/${username}/`)
             .then(data => {
-                if (!isRetake && data?.psychological_profile && Object.keys(data.psychological_profile).length > 0) {
-                    // Profile already built — no need to redo onboarding
+                if (data?.psychological_profile && Object.keys(data.psychological_profile).length > 0) {
                     window.location.href = '/dashboard';
-                } else {
-                    fireOpener();
                 }
             })
-            .catch(() => fireOpener());
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+            .catch(() => { });
     }, []);
 
-    const getUsername = () => {
-        try { return JSON.parse(localStorage.getItem('user') || '{}')?.username ?? null; }
-        catch { return null; }
-    };
+    const skip = () => router.push('/dashboard');
 
-    const askAI = async (userMsg: string, currentMsgs: Message[]) => {
+    const askAI = async (msgs: Message[]) => {
         setLoading(true);
+        setError(null);
         try {
-            // STEP 1: If it's the very first message
-            if (step === 1 && userMsg) {
-                const res = await fetch(`${ONBOARDING_URL}/onboarding/identify-buckets`, {
-                    method: 'POST',
-                    headers: onboardingHeaders(),
-                    body: JSON.stringify({
-                        opening_answer: userMsg
-                    })
-                });
-                const data = await res.json();
-                console.log("Bucket Identification:", data);
-                // We'll let the chat endpoint use default rules for now to keep things simple
-            }
-
-            // STEP 2: The Chat Conversation
+            const lastUser = [...msgs].reverse().find(m => m.role === 'user');
             const res = await fetch(`${ONBOARDING_URL}/onboarding/chat`, {
                 method: 'POST',
                 headers: onboardingHeaders(),
                 body: JSON.stringify({
-                    message: userMsg,
-                    conversation_history: currentMsgs.map(m => ({ role: m.role, content: m.text })),
-                })
+                    message: lastUser?.text || '',
+                    conversation_history: msgs.map(m => ({ role: m.role, content: m.text })),
+                }),
             });
+            if (res.status === 401) {
+                setError('Your sign-in has expired. Please sign in again.');
+                setLastFailed(null);
+                return;
+            }
+            if (!res.ok) throw new Error(String(res.status));
             const data = await res.json();
 
             if (data.is_complete) {
-                const closing = "Thanks for being so open. I have everything I need to build your profile now.";
-                setFinalQuestion(closing);
-                const withClosing: Message[] = [...currentMsgs, { role: 'model', text: closing }];
-                setMessages(withClosing);
-                setTimeout(() => buildProfile(withClosing), 1200);
+                buildProfile(msgs);
             } else {
-                setMessages(prev => [...prev, { role: 'model', text: data.reply }]);
+                setMessages([...msgs, { role: 'model', text: data.reply }]);
+                setTimeout(() => inputRef.current?.focus(), 50);
             }
         } catch {
-            setMessages(prev => [...prev, { role: 'model', text: "I'm having trouble connecting. Please wait a moment and try again." }]);
+            setError("The AI didn't answer. Check your internet and try again.");
+            setLastFailed(msgs);
         } finally {
             setLoading(false);
         }
     };
 
-    const handleSend = async () => {
-        if (!input.trim() || loading) return;
-        const userText = input.trim();
+    const start = () => {
+        setStarted(true);
+        askAI([]);
+    };
+
+    const send = () => {
+        const text = input.trim();
+        if (!text || loading) return;
         setInput('');
-        setInCrisis(false);
-
-        const userMsg: Message = { role: 'user', text: userText };
-        const newMsgs = [...messages, userMsg];
-        setMessages(newMsgs);
-        const newStep = step + 1;
-        setStep(newStep);
-
-        await askAI(userText, newMsgs);
+        const next: Message[] = [...messages, { role: 'user', text }];
+        setMessages(next);
+        askAI(next);
     };
 
     const buildProfile = async (msgs: Message[]) => {
-        setIsAnalyzing(true);
+        setBuilding(true);
         try {
-            // STEP 3: Extraction and saving to the FastAPI matchmaking DB
             try {
                 await fetch(`${ONBOARDING_URL}/onboarding/extract`, {
                     method: 'POST',
                     headers: onboardingHeaders(),
-                    body: JSON.stringify({
-                        full_conversation_history: msgs.map(m => ({ role: m.role, content: m.text }))
-                    })
+                    body: JSON.stringify({ full_conversation_history: msgs.map(m => ({ role: m.role, content: m.text })) }),
                 });
-            } catch (extractErr) {
-                console.error('FastAPI extraction failed (non-blocking):', extractErr);
+            } catch (e) {
+                console.error('Extraction failed (not blocking):', e);
             }
 
-            // STEP 4: Generate psychological profile & persona image in the Django DB
-            // This populates the profile page with core_traits, attachment_style, etc.
-            const username = getUsername();
-            if (username) {
-                const conversationAnswers: Record<string, string> = {};
-                msgs.forEach((m, idx) => {
-                    if (m.role === 'user') {
-                        conversationAnswers[`q${idx}`] = m.text;
-                    }
-                });
+            const answersById: Record<string, string> = {};
+            msgs.forEach((m, i) => { if (m.role === 'user') answersById[`q${i}`] = m.text; });
 
-                // The analysis can be briefly unavailable (AI rate limits). The server no
-                // longer saves a fake profile in that case, so retry a few times and tell
-                // the user if it still didn't work.
-                let analyzed = false;
-                for (let attempt = 0; attempt < 3 && !analyzed; attempt++) {
-                    try {
-                        await fetchApi(`/users/onboarding/analyze/`, {
-                            method: 'POST',
-                            body: JSON.stringify({
-                                answers: conversationAnswers,
-                                connection_preferences: {},
-                                interests: [],
-                                expertise: []
-                            })
-                        });
-                        analyzed = true;
-                    } catch (analyzeErr: any) {
-                        console.error('Django profile analysis failed:', analyzeErr);
-                        const msg = String(analyzeErr?.message || '');
-                        if (msg.includes('twice a week')) break;   // weekly limit: retrying won't help
-                        if (attempt < 2) await new Promise(r => setTimeout(r, 6000));
-                    }
-                }
-                if (!analyzed) {
-                    alert("We couldn't finish analysing your answers right now. You can retake the profile quiz from your profile page in a minute — this attempt wasn't counted.");
+            // The analysis can be briefly unavailable (AI rate limits), so try a few times.
+            let analyzed = false;
+            let limitHit = false;
+            for (let attempt = 0; attempt < 3 && !analyzed; attempt++) {
+                try {
+                    await fetchApi(`/users/onboarding/analyze/`, {
+                        method: 'POST',
+                        body: JSON.stringify({ answers: answersById, connection_preferences: {}, interests: [], expertise: [] }),
+                    });
+                    analyzed = true;
+                } catch (e) {
+                    if (String((e as Error)?.message || '').includes('twice a week')) { limitHit = true; break; }
+                    if (attempt < 2) await new Promise(r => setTimeout(r, 6000));
                 }
             }
-
-            window.location.href = '/dashboard';
-        } catch (err: any) {
-            window.location.href = '/dashboard';
+            if (!analyzed) {
+                alert(limitHit
+                    ? "You can redo this chat twice a week, and you've used both. Your old profile is kept."
+                    : "We couldn't finish building your profile right now. You can try again from your profile page. This try wasn't counted.");
+            }
         } finally {
-            setIsAnalyzing(false);
+            window.location.href = '/dashboard';
         }
     };
 
-
-    const totalSteps = 6;
-    const progressPct = Math.min(100, Math.round((step / totalSteps) * 100));
+    // ---------- Building screen ----------
+    if (building) {
+        return (
+            <div className="min-h-screen bg-glysmork flex flex-col items-center justify-center px-6 text-center">
+                <Loader2 className="w-10 h-10 text-teal-700 animate-spin" />
+                <h1 className="mt-5 text-xl font-semibold text-slate-900">Building your profile…</h1>
+                <p className="mt-1 text-sm text-slate-600">This takes about 20 seconds. Please keep this page open.</p>
+            </div>
+        );
+    }
 
     return (
-        <div
-            className="fixed inset-0 flex flex-col items-center justify-between overflow-hidden bg-glysmork text-slate-900 font-sans"
-        >
-            {/* Ambient Background Glows */}
-
-            {/* Back Button (Fixed relative to the viewport, safely below mobile notch) */}
-            <div className="absolute top-4 left-4 md:top-8 md:left-8 z-[100]">
-                <button 
-                    onClick={() => router.push('/dashboard')}
-                    className="flex items-center gap-2 text-slate-600 hover:text-slate-900 transition-colors group px-4 py-2 bg-white/70 rounded-full shadow-sm border border-white/80 cursor-pointer"
+        <div className="fixed inset-0 flex flex-col bg-glysmork text-slate-900">
+            {/* Top bar */}
+            <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-4 flex items-center justify-between">
+                <Logo size="sm" />
+                <button
+                    onClick={skip}
+                    className="flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 px-3 py-2 rounded-full bg-white/80 border border-sand-200"
                 >
-                    <ChevronLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
-                    <span className="text-xs font-bold uppercase tracking-widest hidden sm:inline">Dashboard</span>
-                    <span className="text-xs font-bold uppercase tracking-widest sm:hidden">Back</span>
+                    Skip for now <X className="w-4 h-4" />
                 </button>
             </div>
 
-            {/* Header */}
-            <div className="relative z-10 w-full max-w-2xl px-6 pt-[12vh] md:pt-[18vh] pb-6 flex flex-col items-center">
-                
-                <motion.div 
-                    initial={{ opacity: 0, y: -20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="flex flex-col items-center w-full"
-                >
-                    <BrandLetters />
-                    <div className="w-full h-2 bg-white/50 rounded-full overflow-hidden border border-white/60 shadow-inner">
-                        <motion.div
-                            className="h-full bg-teal-600 shadow-sm"
-                            animate={{ width: `${progressPct}%` }}
-                            transition={{ type: "spring", stiffness: 50, damping: 20 }}
-                        />
-                    </div>
-                    <div className="w-full flex justify-between items-center mt-2 px-1">
-                        <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest leading-none">AI Integration Active</span>
-                        <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-tighter leading-none">{step} / {totalSteps} Sync Points</span>
-                    </div>
-                </motion.div>
-            </div>
+            {!started ? (
+                /* ---------- Intro: what is this ---------- */
+                <div className="flex-1 overflow-y-auto">
+                    <div className="w-full max-w-xl mx-auto px-4 sm:px-6 py-8 sm:py-14">
+                        <div className="bg-white rounded-3xl border border-sand-200 p-6 sm:p-8 shadow-sm fade-up">
+                            <div className="w-11 h-11 rounded-2xl bg-mint-100 text-teal-700 flex items-center justify-center">
+                                <Sparkles className="w-5 h-5" />
+                            </div>
+                            <h1 className="rise mt-4 text-2xl sm:text-3xl font-semibold tracking-tight">
+                                Let&apos;s get to know you
+                            </h1>
+                            <p className="mt-2 text-slate-600">
+                                A short chat with our AI. It asks a few simple questions about you and the people you want to meet.
+                            </p>
 
-            {/* Chat Area */}
-            <div className="relative z-10 flex-1 w-full max-w-2xl px-6 py-4 flex flex-col gap-6 overflow-y-auto scrollbar-hide">
-                <AnimatePresence initial={false} mode="popLayout">
-                    {messages.map((msg, idx) => (
-                        <motion.div
-                            key={idx}
-                            layout
-                            initial={{ opacity: 0, y: 20, scale: 0.95 }}
-                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                            transition={{ duration: 0.4, ease: "easeOut" }}
-                            className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                        >
-                            <div className={`flex items-end gap-3 max-w-[85%] ${msg.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
-                                {msg.role === 'model' && (
-                                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg mb-1 shadow-sm border bg-white/90 border-slate-200 transition-all duration-500 ${msg.isCrisis
-                                            ? 'bg-red-50 border-red-200 text-red-500 animate-pulse'
-                                            : 'text-teal-700'
-                                        }`}>
-                                        {msg.isCrisis ? <ShieldAlert className="w-5 h-5" /> : <Sparkles className="w-4 h-4 animate-pulse" />}
-                                    </div>
-                                )}
-                                
-                                <div className={`relative px-5 py-4 text-[15px] leading-relaxed transition-all duration-300 font-medium ${msg.role === 'user'
-                                        ? 'bg-slate-900 border border-slate-800 text-white rounded-2xl rounded-tr-none shadow-[0_10px_30px_rgba(15,23,42,0.15)]'
-                                        : msg.isCrisis
-                                            ? 'bg-red-50 border border-red-200 text-red-700 rounded-2xl rounded-tl-none shadow-sm'
-                                            : 'bg-white/80 border border-white/80 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] text-slate-800 rounded-2xl rounded-tl-none'
-                                    }`}>
-                                    {msg.text}
-                                    {/* Subtle highlight for user messages */}
-                                    {msg.role === 'user' && (
-                                        <div className="absolute top-0 right-0 w-full h-full rounded-2xl bg-gradient-to-tr from-transparent via-transparent to-white/5 pointer-events-none" />
-                                    )}
+                            <div className="mt-6 grid gap-3">
+                                <div className="flex gap-3 items-start">
+                                    <Clock className="w-5 h-5 text-teal-700 shrink-0 mt-0.5" />
+                                    <p className="text-sm text-slate-700"><b>About 3 minutes</b>, {TOTAL} questions at most. Short answers are fine.</p>
+                                </div>
+                                <div className="flex gap-3 items-start">
+                                    <Users className="w-5 h-5 text-teal-700 shrink-0 mt-0.5" />
+                                    <p className="text-sm text-slate-700">Turns on <b>Match by my profile</b>, which finds people like you.</p>
+                                </div>
+                                <div className="flex gap-3 items-start">
+                                    <Search className="w-5 h-5 text-teal-700 shrink-0 mt-0.5" />
+                                    <p className="text-sm text-slate-700">Makes <b>Smart Search</b> results fit you better.</p>
+                                </div>
+                                <div className="flex gap-3 items-start">
+                                    <FileText className="w-5 h-5 text-teal-700 shrink-0 mt-0.5" />
+                                    <p className="text-sm text-slate-700">Writes a short <b>summary of you</b> for your profile.</p>
                                 </div>
                             </div>
-                        </motion.div>
-                    ))}
 
-                    {/* AI Thinking Animation */}
-                    {loading && !isAnalyzing && (
-                        <motion.div
-                            key="typing"
-                            initial={{ opacity: 0, x: -10 }} 
-                            animate={{ opacity: 1, x: 0 }} 
-                            exit={{ opacity: 0 }}
-                            className="flex justify-start items-center gap-3"
-                        >
-                            <div className="w-9 h-9 rounded-xl bg-white/90 border border-slate-200 shadow-sm flex items-center justify-center text-teal-700">
-                                <Loader2 className="w-4 h-4 animate-spin" />
+                            <button
+                                onClick={start}
+                                className="mt-7 w-full py-3.5 rounded-2xl bg-coral-700 hover:bg-coral-800 text-white font-semibold flex items-center justify-center gap-2 transition-colors"
+                            >
+                                Start the chat <ArrowRight className="w-4 h-4" />
+                            </button>
+                            <button
+                                onClick={skip}
+                                className="mt-2 w-full py-3 rounded-2xl text-slate-600 hover:text-slate-900 text-sm font-medium"
+                            >
+                                Skip for now
+                            </button>
+                            <p className="mt-3 text-xs text-slate-500 text-center">
+                                If you skip, you can still use Smart Search and Roulette. Do the chat later from your profile page.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            ) : (
+                <>
+                    {/* Progress */}
+                    <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-4">
+                        <div className="flex justify-between items-center text-xs font-medium text-slate-600 mb-1.5">
+                            <span>{answers < TOTAL ? `Question ${answers + 1} of ${TOTAL}` : 'Done'}</span>
+                            {answers >= MIN_TO_FINISH && !loading && (
+                                <button onClick={() => buildProfile(messages)} className="text-teal-700 hover:text-teal-900 font-semibold">
+                                    Finish now
+                                </button>
+                            )}
+                        </div>
+                        <div className="h-1.5 bg-white/70 rounded-full overflow-hidden">
+                            <div className="h-full bg-teal-600 transition-all duration-500" style={{ width: `${Math.min(100, (answers / TOTAL) * 100)}%` }} />
+                        </div>
+                    </div>
+
+                    {/* Chat */}
+                    <div className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-4 overflow-y-auto no-scrollbar">
+                        {messages.map((m, i) => (
+                            <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                                <div className={`max-w-[85%] px-4 py-3 text-[15px] leading-relaxed rounded-2xl ${m.role === 'user'
+                                    ? 'bg-teal-800 text-white rounded-tr-md'
+                                    : 'bg-white border border-sand-200 text-slate-800 rounded-tl-md shadow-sm'
+                                    }`}>
+                                    {m.text}
+                                </div>
                             </div>
-                            <div className="bg-white/80 border border-white/80 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] px-5 py-4 rounded-2xl rounded-tl-none flex gap-2 items-center">
-                                <motion.span animate={{ scale: [1, 1.5, 1], opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1 }} className="w-1.5 h-1.5 rounded-full bg-teal-500" />
-                                <motion.span animate={{ scale: [1, 1.5, 1], opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1, delay: 0.2 }} className="w-1.5 h-1.5 rounded-full bg-blue-400" />
-                                <motion.span animate={{ scale: [1, 1.5, 1], opacity: [0.3, 1, 0.3] }} transition={{ repeat: Infinity, duration: 1, delay: 0.4 }} className="w-1.5 h-1.5 rounded-full bg-teal-500" />
+                        ))}
+
+                        {loading && (
+                            <div className="flex justify-start">
+                                <div className="bg-white border border-sand-200 px-4 py-3 rounded-2xl rounded-tl-md shadow-sm flex gap-1.5 items-center" aria-label="AI is typing">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-teal-600 animate-bounce" />
+                                    <span className="w-1.5 h-1.5 rounded-full bg-teal-600 animate-bounce [animation-delay:150ms]" />
+                                    <span className="w-1.5 h-1.5 rounded-full bg-teal-600 animate-bounce [animation-delay:300ms]" />
+                                </div>
                             </div>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
+                        )}
 
-                {/* Processing State */}
-                <AnimatePresence>
-                    {isAnalyzing && (
-                        <motion.div
-                            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                            className="flex flex-col items-center justify-center py-12 gap-6"
-                        >
-                            <div className="relative">
-                                <div className="absolute inset-0 bg-teal-600/20 blur-2xl animate-pulse rounded-full" />
-                                <Loader2 className="w-16 h-16 text-slate-500 animate-spin relative z-10" />
+                        {error && (
+                            <div className="bg-peach-50 border border-peach-200 rounded-2xl p-4 text-sm text-slate-800">
+                                {error}
+                                <div className="mt-3 flex gap-2">
+                                    {lastFailed ? (
+                                        <button onClick={() => askAI(lastFailed)} className="px-4 py-2 rounded-xl bg-teal-900 text-white font-medium">Try again</button>
+                                    ) : (
+                                        <button onClick={() => { window.location.href = '/login'; }} className="px-4 py-2 rounded-xl bg-teal-900 text-white font-medium">Sign in</button>
+                                    )}
+                                    <button onClick={skip} className="px-4 py-2 rounded-xl bg-white border border-sand-200 font-medium">Skip for now</button>
+                                </div>
                             </div>
-                            <div className="text-center mt-4">
-                                <h2 className="text-2xl font-black uppercase tracking-tighter text-slate-800 mb-2">
-                                    Synthesizing Persona
-                                </h2>
-                                <p className="text-slate-500 font-semibold text-[10px] uppercase tracking-[0.2em]">Neural Architect at work</p>
-                            </div>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
+                        )}
+                        <div ref={bottomRef} />
+                    </div>
 
-                {/* Error/Cap State */}
-                {capDetected && (
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }}
-                        className="bg-white/70 border-white/80 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)] border border-red-500/30 rounded-3xl p-8 text-center shadow-[0_0_50px_rgba(239,68,68,0.1)]"
-                    >
-                        <ShieldAlert className="w-12 h-12 text-red-500 mx-auto mb-4 animate-bounce" />
-                        <h2 className="text-3xl font-black text-white mb-2 tracking-tighter uppercase italic">Inconsistency Detected</h2>
-                        <p className="text-gray-400 text-sm mb-6 leading-relaxed font-light">{capDetected}</p>
-                        <button
-                            onClick={() => { setCapDetected(null); setMessages([]); setStep(0); setInCrisis(false); didInit.current = false; setTimeout(() => { didInit.current = true; askAI('', []); }, 0); }}
-                            className="px-8 py-3 bg-red-600 hover:bg-red-500 text-white font-black uppercase tracking-widest rounded-xl transition-all shadow-lg shadow-red-600/20"
-                        >
-                            Restart Synapse
-                        </button>
-                    </motion.div>
-                )}
-
-                <div ref={bottomRef} className="h-4" />
-            </div>
-
-            {/* Input Unit */}
-            {!isAnalyzing && !capDetected && !finalQuestion && (
-                <div className="relative z-10 w-full max-w-2xl px-6 pb-12">
-                    <motion.div 
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="group relative"
-                    >
-                        <div className="absolute -inset-1 bg-gradient-to-r from-slate-200 to-slate-100 rounded-3xl blur opacity-50 group-focus-within:opacity-100 transition duration-500" />
-                        <div className="relative flex items-center gap-4 bg-white/80 border border-white/80 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.05)] rounded-full p-2.5 pl-6 focus-within:border-slate-300 transition-all duration-300">
+                    {/* Input */}
+                    <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pb-6">
+                        <div className="flex items-center gap-2 bg-white border border-sand-200 rounded-full p-1.5 pl-5 shadow-sm focus-within:border-teal-600">
                             <input
+                                ref={inputRef}
                                 type="text"
                                 value={input}
                                 onChange={e => setInput(e.target.value)}
-                                onKeyDown={e => e.key === 'Enter' && handleSend()}
-                                placeholder={inCrisis ? "Express your thoughts freely..." : "Feed the engine..."}
-                                disabled={loading}
-                                autoFocus
-                                className="flex-1 bg-transparent text-slate-900 font-medium placeholder-slate-400 text-[15px] focus:outline-none disabled:opacity-40"
+                                onKeyDown={e => e.key === 'Enter' && send()}
+                                placeholder="Type your answer…"
+                                disabled={loading || !!error}
+                                aria-label="Your answer"
+                                className="flex-1 bg-transparent text-[15px] placeholder-slate-400 focus:outline-none disabled:opacity-50"
                             />
-                            <motion.button
-                                whileHover={{ scale: 1.05 }} 
-                                whileTap={{ scale: 0.95 }}
-                                onClick={handleSend}
-                                disabled={!input.trim() || loading}
-                                className="w-12 h-12 bg-slate-900 rounded-full flex items-center justify-center disabled:opacity-30 disabled:grayscale shadow-md hover:shadow-lg transition-all"
+                            <button
+                                onClick={send}
+                                disabled={!input.trim() || loading || !!error}
+                                aria-label="Send"
+                                className="w-11 h-11 bg-coral-700 hover:bg-coral-800 rounded-full flex items-center justify-center disabled:opacity-40 transition-colors"
                             >
                                 <ArrowRight className="w-5 h-5 text-white" />
-                            </motion.button>
+                            </button>
                         </div>
-                    </motion.div>
-                    <p className="text-center text-[10px] text-slate-400 font-semibold mt-4 uppercase tracking-[0.3em]">Neural Link Established</p>
-                </div>
+                        <p className="mt-2 text-center text-xs text-slate-500">Short answers are fine.</p>
+                    </div>
+                </>
             )}
         </div>
     );
