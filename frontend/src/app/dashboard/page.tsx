@@ -62,22 +62,22 @@ function QuotaBars({ profile, compact = false }: { profile: any; compact?: boole
 }
 
 const SEARCH_EXAMPLES = [
-    'a Python developer who loves chess',
-    'a co-founder for a fintech idea',
-    'someone to practise English with',
-    'a designer to build an app with',
-    'a running buddy for weekends',
+    'someone to watch IPL matches with',
+    'an anime fan to discuss shows with',
+    'someone to talk to late at night',
+    'a foodie to share street-food spots with',
+    'a teammate for BGMI or Valorant',
 ];
 
 const QUICK_IDEAS = [
-    { emoji: '🚀', label: 'Co-founder', query: 'A co-founder for my startup idea' },
-    { emoji: '🎨', label: 'Designer', query: 'A designer to build an app with' },
-    { emoji: '💻', label: 'Developer', query: 'A developer to build a side project with' },
-    { emoji: '📚', label: 'Study buddy', query: 'A study buddy to prepare for exams together' },
-    { emoji: '🗣️', label: 'Language partner', query: 'Someone to practise English with' },
-    { emoji: '🏃', label: 'Fitness partner', query: 'A running or gym partner' },
-    { emoji: '🎮', label: 'Gaming', query: 'Someone to play online games with' },
-    { emoji: '🎵', label: 'Music', query: 'A musician to jam or make music with' },
+    { label: 'Late-night talk', query: 'Someone to talk to late at night' },
+    { label: 'Cricket buddy', query: 'Someone to watch IPL matches with' },
+    { label: 'Foodie', query: 'A foodie to share street-food spots with' },
+    { label: 'Memes', query: 'Someone who sends good memes' },
+    { label: 'Music taste', query: 'Someone with the same music taste' },
+    { label: 'Anime', query: 'An anime fan to discuss shows with' },
+    { label: 'Vent buddy', query: 'Someone kind to vent to after a long day' },
+    { label: 'Gaming', query: 'A teammate for BGMI or Valorant' },
 ];
 
 export default function Dashboard() {
@@ -641,7 +641,7 @@ export default function Dashboard() {
                             {QUICK_IDEAS.map((q, i) => (
                                 <button key={q.label} onClick={() => setIntent(q.query)}
                                     className={`shrink-0 text-sm text-teal-900 bg-white/60 hover:bg-white border border-white/80 rounded-full px-3 py-1.5 transition-colors ${i >= 6 ? 'sm:hidden' : ''}`}>
-                                    <span className="mr-1">{q.emoji}</span>{q.label}
+                                    {q.label}
                                 </button>
                             ))}
                         </div>

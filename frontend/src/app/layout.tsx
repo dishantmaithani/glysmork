@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   title: "Glysmork — Find Exactly Who You Need",
   description: "The Universal Connection Engine. Describe the person you need, and our AI finds them from the community. Not dating. Not random. Precise.",
   applicationName: "Glysmork",
-  keywords: ["Glysmork", "networking", "find co-founder", "AI networking", "meet people", "professional networking India"],
+  keywords: ["Glysmork", "networking", "make friends online", "AI networking", "meet people", "professional networking India"],
   alternates: { canonical: "/" },
   robots: { index: true, follow: true },
   openGraph: {
