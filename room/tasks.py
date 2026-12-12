@@ -106,6 +106,17 @@ def generate_chat_analysis_task(room_name):
                     profile.save(update_fields=['interests', 'expertise_areas', 'conversation_topics'])
                     updated_users.append(u.username)
 
+        # New interests learned from the chat must be embedded too, or search can only
+        # find them by exact keyword. (Done outside the transaction: it calls an API.)
+        from matchmaking.engine import refresh_profile_embeddings
+        for u in room_users:
+            if u.username in updated_users:
+                try:
+                    u.profile.refresh_from_db()
+                    refresh_profile_embeddings(u.profile)
+                except Exception as emb_e:
+                    print(f"Embedding refresh failed for {u.username}: {emb_e}")
+
         return f"Conversation analyzed. Profiles updated for: {', '.join(updated_users)}"
 
     except Exception as e:

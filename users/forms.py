@@ -23,11 +23,7 @@ class UserRegisterForm(UserCreationForm):
 class ProfileUpdateForm(forms.ModelForm):
     class Meta:
         model = Profile
-        fields = ['image', 'bio', 'gender', 'country', 'state', 'age', 'call_price']
-        widgets = {
-            'country': forms.Select(attrs={'class': 'form-control'}),
-            'state': forms.Select(attrs={'class': 'form-control'}), # Render as select, populated by JS
-        }
+        fields = ['image', 'bio', 'gender', 'age', 'call_price']
     
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

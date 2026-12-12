@@ -7,11 +7,8 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = ['id', 'username', 'email']
 
-from django_countries.serializer_fields import CountryField
-
 class ProfileSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
-    country = CountryField(allow_blank=True)
     fast_avatar = serializers.SerializerMethodField()
     is_online = serializers.SerializerMethodField()
     # Server-computed daily search quota (used / limit / remaining) — the dashboard shows this
@@ -26,7 +23,7 @@ class ProfileSerializer(serializers.ModelSerializer):
             'conversation_topics', 'current_intent',
             'last_quiz_taken', 'is_profile_public', 'available_for_offline_search',
             'show_ai_analysis', 'hidden_data_fields',
-            'country', 'state', 'languages', 'latitude', 'longitude',
+            'languages',
             'persona_image_url', 'fast_avatar', 'trust_score', 'trust_tier',
             'subscription_tier', 'is_premium', 'subscription_expiry',
             'daily_ai_llm_searches', 'daily_standard_searches', 'daily_roulette_searches',
@@ -44,7 +41,7 @@ class ProfileSerializer(serializers.ModelSerializer):
 
     # Fields that must never be shown to anyone except the profile owner.
     PRIVATE_FIELDS = (
-        'latitude', 'longitude', 'subscription_tier', 'is_premium', 'subscription_expiry',
+        'subscription_tier', 'is_premium', 'subscription_expiry',
         'daily_ai_llm_searches', 'daily_standard_searches', 'daily_roulette_searches',
         'diamonds', 'current_intent', 'hidden_data_fields', 'connection_preferences',
         'self_reported_traits', 'quota',

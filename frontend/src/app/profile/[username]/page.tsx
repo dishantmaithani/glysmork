@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { fetchApi, getMediaUrl } from '@/lib/api';
 import Link from 'next/link';
-import { ArrowLeft, MapPin, Globe, Brain, Sparkles, ShieldCheck, MessageSquare } from 'lucide-react';
+import { ArrowLeft, Globe, Brain, Sparkles, ShieldCheck, MessageSquare } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export default function PublicProfilePage() {
@@ -110,16 +110,11 @@ export default function PublicProfilePage() {
                             {profile.trust_tier || 'New'} · {profile.trust_score ?? 100}/100
                         </div>
 
-                        {/* Online + Location */}
+                        {/* Online */}
                         <div className="flex items-center gap-3 mt-3 text-xs text-slate-500">
                             {profile.is_online && (
                                 <span className="flex items-center gap-1">
                                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" /> Online
-                                </span>
-                            )}
-                            {profile.country && (
-                                <span className="flex items-center gap-1">
-                                    <MapPin className="w-3 h-3" /> {profile.country}{profile.state ? `, ${profile.state}` : ''}
                                 </span>
                             )}
                         </div>

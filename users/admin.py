@@ -11,7 +11,7 @@ class ProfileAdmin(admin.ModelAdmin):
     
     fieldsets = (
         ('User Info', {
-            'fields': ('user', 'image', 'bio', 'gender', 'age', 'country', 'state')
+            'fields': ('user', 'image', 'bio', 'gender', 'age')
         }),
         ('AI Profile Data', {
             'fields': ('psychological_profile', 'self_reported_traits', 'connection_preferences',

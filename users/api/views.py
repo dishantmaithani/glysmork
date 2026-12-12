@@ -228,12 +228,11 @@ class AIOnboardingQuizView(APIView):
                 profile.interests = interests_list
                 profile.expertise_areas = expertise_list
 
-                # Generate embeddings for neural search
+                # Generate embeddings for neural search: one vector per item, so someone
+                # with many interests still matches strongly on each of them
                 try:
-                    if interests_list:
-                        profile.interests_embedding = get_embedding(", ".join(interests_list))
-                    if expertise_list:
-                        profile.expertise_embedding = get_embedding(", ".join(expertise_list))
+                    from matchmaking.engine import refresh_profile_embeddings
+                    refresh_profile_embeddings(profile, save=False)
                 except Exception as emb_e:
                     print(f"DEBUG: Embedding failed for user {profile.user.username}: {emb_e}")
 
@@ -643,10 +642,6 @@ class AnalyticsView(APIView):
         }
         gender_stats = {gender_map.get(item['gender'], 'Unknown'): item['count'] for item in gender_data}
 
-        # Location (Country) Distribution - Top 5
-        location_data = Profile.objects.exclude(country='').values('country').annotate(count=Count('country')).order_by('-count')[:5]
-        location_stats = {str(item['country']): item['count'] for item in location_data}
-
         # Time-series: Joins over past 7 days
         growth_stats = []
         for i in range(7):
@@ -678,7 +673,6 @@ class AnalyticsView(APIView):
             "total_users": total_users,
             "active_users": active_users,
             "gender_distribution": gender_stats,
-            "top_locations": location_stats,
             "growth_trends": growth_stats,
             "top_interests": top_interests,
             "top_expertise": top_expertise

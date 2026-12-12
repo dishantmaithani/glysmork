@@ -68,8 +68,6 @@ class Command(BaseCommand):
                   .exclude(user_id__in=excluded))
             if search.gender_filter in ('M', 'F', 'O'):
                 qs = qs.filter(gender=search.gender_filter)
-            if search.country_filter:
-                qs = qs.filter(country__in=search.country_filter)
             if search.language_filter:
                 # in Python: SQLite (production) can't do JSON `contains` lookups
                 from matchmaking.engine import speaks_any

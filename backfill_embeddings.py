@@ -1,48 +1,49 @@
+"""
+Re-embed profiles so each interest / expertise item has its own vector.
+
+Run once after deploying the per-item embedding change:
+    python backfill_embeddings.py          # only profiles still on the old single-vector format
+    python backfill_embeddings.py --all    # every profile
+"""
 import os
+import sys
 import django
-import json
-import numpy as np
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'chat.settings')
 django.setup()
 
 from users.models import Profile
-from matchmaking.engine import get_embedding
+from matchmaking.engine import refresh_profile_embeddings, _embedding_is_per_item
 
-def backfill():
+
+def needs_refresh(p):
+    if p.interests and not _embedding_is_per_item(p.interests_embedding):
+        return True
+    if p.expertise_areas and not _embedding_is_per_item(p.expertise_embedding):
+        return True
+    return False
+
+
+def backfill(force_all=False):
     profiles = Profile.objects.all()
-    print(f"Starting backfill for {profiles.count()} profiles...")
-    
+    print(f"Checking {profiles.count()} profiles...")
+    done = skipped = failed = 0
     for p in profiles:
-        print(f"Processing {p.user.username}...")
-        updated = False
-        
-        # 1. Interests
-        if p.interests and (not p.interests_embedding or len(p.interests_embedding) == 0):
-            interests_text = ", ".join(p.interests)
-            print(f"  Embedding interests: {interests_text[:50]}...")
-            emb = get_embedding(interests_text)
-            if emb:
-                p.interests_embedding = emb
-                updated = True
-                
-        # 2. Expertise
-        if p.expertise_areas and (not p.expertise_embedding or len(p.expertise_embedding) == 0):
-            expertise_text = ", ".join(p.expertise_areas)
-            print(f"  Embedding expertise: {expertise_text[:50]}...")
-            emb = get_embedding(expertise_text)
-            if emb:
-                p.expertise_embedding = emb
-                updated = True
-        
-        # 3. Bio (Optional: could help broader search)
-        # For now, let's stick to interests/expertise as per engine.py logic
-        
-        if updated:
-            p.save(update_fields=['interests_embedding', 'expertise_embedding'])
-            print(f"  [OK] Updated.")
-        else:
-            print(f"  [SKIP] Already embedded or no data.")
+        if not (p.interests or p.expertise_areas):
+            skipped += 1
+            continue
+        if not force_all and not needs_refresh(p):
+            skipped += 1
+            continue
+        try:
+            refresh_profile_embeddings(p)
+            done += 1
+            print(f"  [OK] {p.user.username}")
+        except Exception as e:
+            failed += 1
+            print(f"  [FAIL] {p.user.username}: {e}")
+    print(f"Done. Re-embedded {done}, skipped {skipped}, failed {failed}.")
+
 
 if __name__ == "__main__":
-    backfill()
+    backfill(force_all='--all' in sys.argv)

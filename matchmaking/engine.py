@@ -61,6 +61,12 @@ practitioner practitioners
 """.split())
 
 
+# A concept found only in the other field than the one the AI named
+CROSS_FIELD_WEIGHT = 0.9
+# An exact_match that is not a literal hit, judged by meaning instead
+EXACT_MISS_WEIGHT = 0.9
+
+
 def _core_terms(text):
     """Text with filler + generic role words removed ("Python developer" -> "python")."""
     words = re.findall(r"[a-z0-9+#']+", (text or '').lower())
@@ -72,6 +78,36 @@ def _strip_filler(text):
     words = re.findall(r"[a-z0-9+#']+", (text or '').lower())
     kept = [w for w in words if w not in _FILLER]
     return ' '.join(kept)
+
+
+_SUFFIXES = ('ings', 'ing', 'ers', 'ery', 'er', 'ed', 'es', 's')
+
+
+def _stem(word):
+    """Very small stemmer: baking/baker/bakery/baked -> bak, cooking -> cook."""
+    w = word.lower()
+    for suf in _SUFFIXES:
+        if w.endswith(suf) and len(w) - len(suf) >= 3:
+            w = w[:-len(suf)]
+            break
+    if w.endswith('e') and len(w) > 3:
+        w = w[:-1]   # bake -> bak, to meet baking -> bak
+    return w
+
+
+def _word_variant_in(word, text):
+    """True if `word` or a variant of it is a word in `text` (bake ~ baking, and a
+    5+ letter word as a prefix: crypto -> cryptocurrency; "java" does NOT hit
+    "javascript", it's too short)."""
+    ws = _stem(word)
+    if len(ws) < 3:
+        return False
+    for t in re.findall(r"[a-z0-9+#']+", (text or '').lower()):
+        if _stem(t) == ws:
+            return True
+        if len(word) >= 5 and t.startswith(word.lower()):
+            return True
+    return False
 
 
 def calibrate(cos):
@@ -98,7 +134,7 @@ SYSTEM_INTENT_PREFIXES = ('room_ready', 'direct_connect', 'random opposite gende
 # ---------------------------------------------------------------------------
 # Hard Filter Priorities (checked BEFORE any vector math to save CPU cycles)
 # ---------------------------------------------------------------------------
-HARD_FILTER_FIELDS = ["age_range", "gender", "country", "languages"]
+HARD_FILTER_FIELDS = ["age_range", "gender", "languages"]
 
 def passes_hard_filters(searcher_profile, candidate_profile):
     """
@@ -125,13 +161,6 @@ def passes_hard_filters(searcher_profile, candidate_profile):
         cand_gender = getattr(candidate_profile, 'gender', 'O')
         if cand_gender != gender_pref:
             return False, f"gender mismatch (wants {gender_pref}, got {cand_gender})"
-
-    # --- Country ---
-    country_pref = prefs.get("countries")
-    if country_pref and isinstance(country_pref, list) and len(country_pref) > 0:
-        cand_country = str(getattr(candidate_profile, 'country', ''))
-        if cand_country and cand_country not in country_pref:
-            return False, f"country {cand_country} not in {country_pref}"
 
     # --- Languages ---
     lang_pref = prefs.get("languages")
@@ -185,6 +214,69 @@ def get_embedding(text):
         MATCH_STATS["embedding_failures"] += 1
         print(f"Embedding Generation Error: {e}")
         return []
+
+
+# Most items embedded per profile field (keeps API cost and search time bounded).
+MAX_EMBED_ITEMS = int(os.environ.get('MATCH_MAX_EMBED_ITEMS', 30))
+
+
+def embed_items(items):
+    """
+    One vector PER interest / expertise item (list of lists), not one vector of the
+    whole comma-joined list.
+
+    Before, "chess, Python, cooking, travel, ..." was embedded as ONE vector: an average
+    that matched none of its parts well, so the more interests someone listed, the worse
+    they ranked for any single one of them (a chess expert who also listed 9 other things
+    scored low for "chess"). MatchEvaluator already takes the best of several vectors.
+    Returns [] if nothing could be embedded.
+    """
+    clean = []
+    for x in items or []:
+        if x is None:
+            continue
+        s = str(x).strip()
+        if s and s.lower() not in {c.lower() for c in clean}:
+            clean.append(s)
+    clean = clean[:MAX_EMBED_ITEMS]
+    if not clean:
+        return []
+
+    MATCH_STATS["embedding_calls"] += 1
+    try:
+        # One batched API call for all items
+        result = genai.embed_content(
+            model="models/gemini-embedding-001",
+            content=clean,
+            task_type="retrieval_document",
+        )
+        vectors = result['embedding']
+        if (isinstance(vectors, list) and len(vectors) == len(clean)
+                and all(isinstance(v, list) and v for v in vectors)):
+            MATCH_STATS["embedding_successes"] += 1
+            return vectors
+        raise ValueError('unexpected batch embedding shape')
+    except Exception as e:
+        MATCH_STATS["embedding_failures"] += 1
+        print(f"Batch Embedding Error, falling back to one call per item: {e}")
+
+    vectors = [get_embedding(s) for s in clean]
+    return [v for v in vectors if v]
+
+
+def refresh_profile_embeddings(profile, save=True):
+    """Re-embed a profile's interests and expertise (one vector per item).
+    Call this whenever `interests` or `expertise_areas` change."""
+    profile.interests_embedding = embed_items(profile.interests or [])
+    profile.expertise_embedding = embed_items(profile.expertise_areas or [])
+    if save:
+        profile.save(update_fields=['interests_embedding', 'expertise_embedding'])
+    return profile
+
+
+def _embedding_is_per_item(emb):
+    """True if a stored embedding is already one-vector-per-item (list of lists)."""
+    return bool(emb) and isinstance(emb, list) and isinstance(emb[0], list)
 
 
 # ---------------------------------------------------------------------------
@@ -259,7 +351,7 @@ def fallback_parse(intent_string):
     """
     text = (intent_string or '').strip()
     low = text.lower()
-    neg_split = re.split(r"\b(?:but not|and not|except|excluding|without|not)\b", low, maxsplit=1)
+    neg_split = re.split(r"\b(?:but not|and not|except|excluding|without|not|doesn't|doesnt|don't|dont|isn't|never|hates?|dislikes?)\b", low, maxsplit=1)
     wanted_text = neg_split[0]
     unwanted_text = neg_split[1] if len(neg_split) > 1 else ''
 
@@ -316,7 +408,7 @@ class MatchEvaluator:
             self.concept_embeddings[config_value] = get_embedding(config_value)
         return self.concept_embeddings[config_value]
 
-    def _concept_score(self, value, field, profile, semantic_only=False):
+    def _concept_score(self, value, field, profile, semantic_only=False, cross_field=True):
         """How strongly `profile` matches the concept `value` (calibrated 0..1)."""
         val = str(value or '').strip()
         interests = [str(x) for x in (profile.interests or [])]
@@ -358,12 +450,47 @@ class MatchEvaluator:
         for emb in targets:
             for v in _vectors(emb):
                 best = max(best, calibrate(cosine_similarity(c_vec, v)))
-        if best == 0.0 and field != 'any':
-            # Asked about interests but they only list it as expertise (or vice versa)
-            for emb in (getattr(profile, 'interests_embedding', None), getattr(profile, 'expertise_embedding', None)):
-                for v in _vectors(emb):
-                    best = max(best, 0.8 * calibrate(cosine_similarity(c_vec, v)))
+        if field != 'any':
+            # The AI often guesses the wrong field: "angel investor" gets tagged as
+            # expertise while the person lists "angel investing" under interests, and
+            # "chef" as expertise for someone whose interests say "cooking". Look in the
+            # other field too, slightly discounted, so they are not missed.
+            other = 'expertise' if field == 'interests' else 'interests'
+            if cross_field:
+                cross = self._concept_score(value, other, profile, semantic_only=semantic_only, cross_field=False)
+                best = max(best, CROSS_FIELD_WEIGHT * cross)
         return best
+
+    def _exclusion_score(self, value, profile):
+        """How sure we are that `profile` HAS the excluded thing (0..1). Much stricter
+        than _concept_score: "not baking" must remove bakers, not everyone who cooks.
+        (Meaning alone can't separate them: in embedding space "baking" sits closer to
+        "cooking" than to "desserts".) So an exclusion fires on the word itself or its
+        variants (bake/baking/baker, crypto -> cryptocurrency), or on a near-identical
+        meaning — never on something merely related."""
+        val = str(value or '').strip()
+        if not val:
+            return 0.0
+        items = [str(x) for x in (profile.interests or [])] + [str(x) for x in (profile.expertise_areas or [])]
+        q_words = [w for w in re.findall(r"[a-z0-9+#']+", _core_terms(val) or val.lower())]
+        for text in items + [profile.bio or '']:
+            if _word_match(val, text) or (text in items and _word_match(text, val)):
+                return 1.0
+            if q_words and all(_word_variant_in(w, text) for w in q_words):
+                return 1.0
+
+        concept_vector = self._get_cached_embedding(val)
+        if not concept_vector:
+            return 0.0
+        c_vec = np.array(concept_vector)
+        best = 0.0
+        for emb in (getattr(profile, 'interests_embedding', None), getattr(profile, 'expertise_embedding', None)):
+            for v in _vectors(emb):
+                best = max(best, cosine_similarity(c_vec, v))
+        # Only the top of the "strongly related" band counts (near-synonyms)
+        if SIM_HIGH >= 1.0:
+            return 0.0
+        return max(0.0, min(1.0, (best - SIM_HIGH) / (1.0 - SIM_HIGH)))
 
     def _evaluate_leaf(self, node, profile):
         """Evaluate a leaf. Positive sentiments return the match strength; 'hate' returns
@@ -386,14 +513,20 @@ class MatchEvaluator:
             # negative — otherwise the two cancel out and the excluded person is shown.
             sentiment = 'like'
 
-        if node_type == "exact_match":
+        if sentiment == 'hate' or negating:
+            base = self._exclusion_score(value, profile)
+        elif node_type == "exact_match":
             v = str(value or '')
             if field == "expertise":
-                base = 1.0 if any(_word_match(v, x) for x in (profile.expertise_areas or [])) else 0.0
+                hit = any(_word_match(v, x) for x in (profile.expertise_areas or []))
             elif field == "interests":
-                base = 1.0 if any(_word_match(v, x) for x in (profile.interests or [])) else 0.0
+                hit = any(_word_match(v, x) for x in (profile.interests or []))
             else:
-                base = 1.0 if _word_match(v, profile.bio or '') else 0.0
+                hit = _word_match(v, profile.bio or '')
+            # The AI uses exact_match for ordinary phrases too ("angel investor"). A
+            # literal hit is a full match; otherwise judge by meaning, slightly discounted,
+            # instead of dropping everyone who words it differently ("angel investing").
+            base = 1.0 if hit else EXACT_MISS_WEIGHT * self._concept_score(value, field, profile)
         else:
             base = self._concept_score(value, field, profile)
 
@@ -659,15 +792,20 @@ def profile_similarity(a, b):
     shared = [x for x in a_items if any(_word_match(x, y) or _word_match(y, x) for y in b_items)]
     shared = list(dict.fromkeys(shared))
 
+    a_vecs = [v for e in (getattr(a, 'interests_embedding', None), getattr(a, 'expertise_embedding', None)) for v in _vectors(e)]
+    b_vecs = [v for e in (getattr(b, 'interests_embedding', None), getattr(b, 'expertise_embedding', None)) for v in _vectors(e)]
     best = 0.0
-    for ea in (getattr(a, 'interests_embedding', None), getattr(a, 'expertise_embedding', None)):
-        for va in _vectors(ea):
-            for eb in (getattr(b, 'interests_embedding', None), getattr(b, 'expertise_embedding', None)):
-                for vb in _vectors(eb):
-                    best = max(best, calibrate(cosine_similarity(va, vb)))
+    if a_vecs and b_vecs:
+        # For each of A's items, how well B covers it. With one vector per item, taking
+        # only the single best pair made anyone sharing ONE interest a 100% match; the
+        # average of A's top 3 rewards sharing several things.
+        per_item = sorted((max(calibrate(cosine_similarity(va, vb)) for vb in b_vecs) for va in a_vecs),
+                          reverse=True)
+        k = min(3, len(per_item))
+        best = sum(per_item[:k]) / k
     if shared:
         # each literally shared interest is strong evidence
-        best = max(best, min(1.0, 0.6 + 0.2 * len(shared)))
+        best = max(best, min(1.0, 0.5 + 0.15 * len(shared)))
     return best, shared
 
 
@@ -694,8 +832,25 @@ def speaks_any(profile, languages):
     lookups — `languages__contains=[...]` crashed every search that used a language filter."""
     if not languages:
         return True
-    mine = {str(x).strip().lower() for x in (getattr(profile, 'languages', None) or [])}
-    return any(str(l).strip().lower() in mine for l in languages)
+    mine = {_lang_code(x) for x in (getattr(profile, 'languages', None) or [])}
+    return any(_lang_code(l) in mine for l in languages)
+
+
+# The filter sends codes ("hi") but people type names on their profile ("Hindi"),
+# so the language filter never matched anyone. Compare both as codes.
+_LANG_NAMES = {
+    'english': 'en', 'hindi': 'hi', 'spanish': 'es', 'espanol': 'es', 'español': 'es',
+    'chinese': 'zh', 'mandarin': 'zh', 'french': 'fr', 'german': 'de', 'portuguese': 'pt',
+    'japanese': 'ja', 'russian': 'ru', 'bengali': 'bn', 'bangla': 'bn', 'tamil': 'ta',
+    'telugu': 'te', 'marathi': 'mr', 'gujarati': 'gu', 'kannada': 'kn', 'malayalam': 'ml',
+    'punjabi': 'pa', 'urdu': 'ur', 'odia': 'or', 'oriya': 'or', 'arabic': 'ar',
+    'italian': 'it', 'korean': 'ko',
+}
+
+
+def _lang_code(value):
+    v = str(value or '').strip().lower()
+    return _LANG_NAMES.get(v, v)
 
 
 def has_profile_data(profile):

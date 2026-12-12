@@ -8,7 +8,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import Header from '@/components/Header';
 import { useNotification } from '@/components/NotificationProvider';
 import { useCall } from '@/components/CallProvider';
-import LocationPicker from '@/components/LocationPicker';
 
 // ── Daily search quota display ────────────────────────────────────────────────
 // Numbers come from the server (`profile.quota`, see users/quota.py) so the limits,
@@ -88,10 +87,7 @@ export default function Dashboard() {
     // Matchmaking Filters & Modes
     const [isOffline, setIsOffline] = useState(false);
     const [modePref, setModePref] = useState<'chat' | 'video'>('chat');
-    const [locationFilter, setLocationFilter] = useState('');
-    const [countryFilter, setCountryFilter] = useState<string[]>([]);
     const [languageFilter, setLanguageFilter] = useState<string[]>([]);
-    const [distanceKm, setDistanceKm] = useState(0);
     const [genderFilter, setGenderFilter] = useState<string>('A');
     const [showFilters, setShowFilters] = useState(false);
 
@@ -301,11 +297,8 @@ export default function Dashboard() {
                         username: getUsername(),
                         is_offline: isOffline,
                         mode: isOffline ? 'chat' : modePref,
-                        location_filter: locationFilter,
-                        country_filter: countryFilter,
                         language_filter: languageFilter,
                         gender_filter: genderFilter,
-                        distance_km: distanceKm,
                         is_polling: true
                     })
                 });
@@ -356,11 +349,8 @@ export default function Dashboard() {
                     username: getUsername(),
                     is_offline: forceOffline || isOffline,
                     mode: (forceOffline || isOffline) ? 'chat' : modePref,
-                    location_filter: locationFilter,
-                    country_filter: countryFilter,
                     language_filter: languageFilter,
                     gender_filter: genderFilter,
-                    distance_km: distanceKm,
                     is_polling: isRetry
                 })
             });
@@ -419,11 +409,8 @@ export default function Dashboard() {
                     username: getUsername(),
                     is_offline: isOffline,
                     mode: activeMode,
-                    location_filter: locationFilter,
-                    country_filter: countryFilter,
                     language_filter: languageFilter,
-                    gender_filter: genderFilter,
-                    distance_km: distanceKm
+                    gender_filter: genderFilter
                 })
             });
             refreshProfile();
@@ -473,11 +460,8 @@ export default function Dashboard() {
                     username: getUsername(),
                     is_offline: forceOffline || isOffline,
                     mode: (forceOffline || isOffline) ? 'chat' : modePref,
-                    location_filter: locationFilter,
-                    country_filter: countryFilter,
                     language_filter: languageFilter,
                     gender_filter: genderFilter,
-                    distance_km: distanceKm,
                     use_onboarding_data: true,
                     is_polling: isRetry
                 })
@@ -740,7 +724,6 @@ export default function Dashboard() {
                                 <span className="text-green-600 font-bold text-sm">{onlineCount}</span>
                                 <span className="text-slate-500 text-sm">online now</span>
                             </div>
-                            <LocationPicker />
                             <span className="text-slate-400 text-sm hidden sm:inline">/ {totalUsers} total members</span>
                         </div>
 
@@ -769,9 +752,9 @@ export default function Dashboard() {
                                 >
                                     <Users className="w-3.5 h-3.5" />
                                     Filters
-                                    {(countryFilter.length > 0 || languageFilter.length > 0 || distanceKm > 0 || genderFilter !== 'A') && (
+                                    {(languageFilter.length > 0 || genderFilter !== 'A') && (
                                         <span className="w-4 h-4 rounded-full bg-slate-900 text-white text-[8px] font-bold flex items-center justify-center">
-                                            {[countryFilter.length > 0, languageFilter.length > 0, distanceKm > 0, genderFilter !== 'A'].filter(Boolean).length}
+                                            {[languageFilter.length > 0, genderFilter !== 'A'].filter(Boolean).length}
                                         </span>
                                     )}
                                 </button>
@@ -781,24 +764,9 @@ export default function Dashboard() {
                         {/* Expanded Filter Drawer */}
                         {showFilters && (
                             <div className="w-full max-w-xl mb-8 p-4 sm:p-5 bg-white border border-slate-200/50 rounded-2xl flex flex-col sm:flex-row flex-wrap gap-4 items-start sm:items-end shadow-sm">
-                                <div className="flex flex-col gap-2 w-full sm:w-auto sm:min-w-[280px]">
-                                    <label className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest">Countries {countryFilter.length > 0 && `(${countryFilter.length})`}</label>
-                                    <div className="flex flex-wrap gap-1.5">
-                                        {[
-                                            { id: 'US', label: 'US' }, { id: 'IN', label: 'IN' }, { id: 'GB', label: 'UK' },
-                                            { id: 'CA', label: 'CA' }, { id: 'AU', label: 'AU' }, { id: 'DE', label: 'DE' },
-                                            { id: 'FR', label: 'FR' }, { id: 'BR', label: 'BR' }, { id: 'JP', label: 'JP' },
-                                        ].map(c => (
-                                            <button
-                                                key={c.id}
-                                                onClick={() => setCountryFilter(prev => prev.includes(c.id) ? prev.filter(x => x !== c.id) : [...prev, c.id])}
-                                                className={`px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-tighter transition-all border ${countryFilter.includes(c.id) ? 'bg-slate-900 text-white border-slate-900 shadow-lg' : 'bg-white border-slate-200 text-slate-500 hover:border-slate-900'}`}
-                                            >
-                                                {c.label}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
+                                <p className="w-full text-[11px] text-slate-500">
+                                    Filters apply to Smart Search, Persona Match and Roulette. They use the languages and gender people set on their profile, so people who left those blank won&apos;t show up when a filter is on.
+                                </p>
                                 <div className="flex flex-col gap-2 w-full sm:w-auto sm:min-w-[280px]">
                                     <label className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest">Languages {languageFilter.length > 0 && `(${languageFilter.length})`}</label>
                                     <div className="flex flex-wrap gap-1.5">
@@ -815,23 +783,6 @@ export default function Dashboard() {
                                                 {l.label}
                                             </button>
                                         ))}
-                                    </div>
-                                </div>
-                                <div className="flex flex-col gap-1 w-full sm:w-auto sm:min-w-[200px]">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
-                                        Distance {distanceKm > 0 ? `— within ${distanceKm} km` : '— any'}
-                                    </label>
-                                    <input
-                                        type="range"
-                                        min={0}
-                                        max={500}
-                                        step={25}
-                                        value={distanceKm}
-                                        onChange={(e) => setDistanceKm(Number(e.target.value))}
-                                        className="w-full accent-sky-500 cursor-pointer"
-                                    />
-                                    <div className="flex justify-between text-[9px] text-slate-400">
-                                        <span>Any</span><span>250km</span><span>500km</span>
                                     </div>
                                 </div>
                                 <div className="flex flex-col gap-2 w-full sm:w-auto sm:min-w-[200px]">
@@ -851,7 +802,7 @@ export default function Dashboard() {
                                     </div>
                                 </div>
                                 <button
-                                    onClick={() => { setCountryFilter([]); setLanguageFilter([]); setDistanceKm(0); setGenderFilter('A'); }}
+                                    onClick={() => { setLanguageFilter([]); setGenderFilter('A'); }}
                                     className="text-[10px] font-black text-slate-400 hover:text-slate-900 transition-colors self-end pb-1 uppercase tracking-widest"
                                 >
                                     Clear all
@@ -943,9 +894,9 @@ export default function Dashboard() {
                             <label className="flex items-center justify-between cursor-pointer group">
                                 <div className="flex flex-col">
                                     <span className="text-[11px] font-bold text-slate-700 uppercase tracking-widest flex items-center gap-2">
-                                        Available for Offline Search
+                                        Show me when I’m offline
                                     </span>
-                                    <span className="text-[9px] text-slate-400 mt-1 leading-relaxed">Opt-in to be discovered by others when you're offline.<br/>Automatically turns off daily at 12 PM GMT for privacy.</span>
+                                    <span className="text-[9px] text-slate-400 mt-1 leading-relaxed">People can find you in Smart Search and send a request or message while you’re away.<br/>Turn off to hide your profile until you’re online.</span>
                                 </div>
                                 <div className="relative flex-shrink-0">
                                     <input
