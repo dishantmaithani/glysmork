@@ -6,21 +6,46 @@ import { fetchApi } from '@/lib/api';
 import { Sparkles, ShieldCheck, Zap } from 'lucide-react';
 import Header from '@/components/Header';
 
-const PLANS = [
-    { id: 6, name: '1 Day Test', duration: 1, price: 9, discount: 'For Testing' },
-    { id: 1, name: 'Weekly', duration: 7, price: 99, discount: '' },
-    { id: 2, name: 'Monthly', duration: 30, price: 299, discount: '24% off' },
-    { id: 3, name: '3 Months', duration: 90, price: 699, discount: '40% off' },
-    { id: 4, name: '6 Months', duration: 180, price: 1199, discount: '50% off' },
-    { id: 5, name: 'Yearly', duration: 365, price: 1999, discount: '60% off', recommended: true },
-];
+interface Plan {
+    id: number;
+    name: string;
+    price: number;
+    duration_days: number;
+}
 
+// The plans (name and price) come from the server, so this page always shows exactly what
+// will be charged. These are only the extra labels for the standard plans, and a label is
+// used only while the server's price still matches.
+const PLAN_NOTES: Record<number, { price: number; note?: string; best?: boolean }> = {
+    6: { price: 9, note: 'For testing' },
+    1: { price: 99 },
+    2: { price: 299, note: '24% off' },
+    3: { price: 699, note: '40% off' },
+    4: { price: 1199, note: '50% off' },
+    5: { price: 1999, note: '60% off', best: true },
+};
 
+// Checkout needs this public key. Without it no plan can be bought, so none is offered.
+const PAY_KEY = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '';
 
 export default function WalletPage() {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
     const [scriptLoaded, setScriptLoaded] = useState(false);
+    const [plans, setPlans] = useState<Plan[] | null>(null); // null = still loading
+
+    useEffect(() => {
+        let alive = true;
+        (async () => {
+            try {
+                const data = PAY_KEY ? await fetchApi('/wallet/plans/') : [];
+                if (alive) setPlans(Array.isArray(data) ? data : []);
+            } catch {
+                if (alive) setPlans([]);
+            }
+        })();
+        return () => { alive = false; };
+    }, []);
 
     useEffect(() => {
         const script = document.createElement('script');
@@ -52,7 +77,7 @@ export default function WalletPage() {
 
             // 2. Open Razorpay Checkouot
             const options = {
-                key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "", // Will use Vercel env var
+                key: PAY_KEY,
                 amount: orderRes.amount,
                 currency: orderRes.currency,
                 name: "Glysmork AI",
@@ -118,35 +143,50 @@ export default function WalletPage() {
 
                 {/* Subscriptions */}
                 <section className="fade-up fade-up-1">
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                        {PLANS.map((plan) => (
-                            <div
-                                key={plan.id}
-                                className={`lift relative flex flex-col p-5 sm:p-6 rounded-3xl border bg-white ${plan.recommended ? 'border-coral-700 shadow-[0_18px_40px_-24px_rgba(204,75,36,0.5)]' : 'border-sand-200'}`}
-                            >
-                                {plan.recommended && (
-                                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-coral-700 px-3 py-1 rounded-full text-[11px] font-semibold text-white flex items-center gap-1 w-max">
-                                        <Sparkles className="w-3 h-3" /> Best value
-                                    </div>
-                                )}
-                                <h2 className="text-sm font-semibold text-slate-600">{plan.name}</h2>
-                                <div className="mt-2 flex items-baseline gap-1">
-                                    <span className="text-3xl font-semibold tracking-tight">₹{plan.price}</span>
-                                </div>
-                                <div className="text-xs font-medium text-teal-700 mt-1 mb-5 min-h-4">
-                                    {plan.discount}
-                                </div>
+                    {plans === null ? (
+                        <div className="flex justify-center items-center h-40">
+                            <div className="w-8 h-8 border-2 border-sand-300 border-t-teal-700 rounded-full animate-spin" aria-label="Loading plans"></div>
+                        </div>
+                    ) : plans.length === 0 ? (
+                        <div className="bg-white border border-dashed border-sand-300 rounded-3xl px-6 py-12 text-center max-w-md mx-auto">
+                            <h2 className="font-semibold text-lg">Plans aren&apos;t available right now</h2>
+                            <p className="text-sm text-slate-600 mt-1">Try again in a little while.</p>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                            {plans.map((plan) => {
+                                const extra = PLAN_NOTES[plan.id]?.price === plan.price ? PLAN_NOTES[plan.id] : undefined;
+                                const best = !!extra?.best;
+                                return (
+                                    <div
+                                        key={plan.id}
+                                        className={`lift relative flex flex-col p-5 sm:p-6 rounded-3xl border bg-white ${best ? 'border-coral-700 shadow-[0_18px_40px_-24px_rgba(204,75,36,0.5)]' : 'border-sand-200'}`}
+                                    >
+                                        {best && (
+                                            <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-coral-700 px-3 py-1 rounded-full text-[11px] font-semibold text-white flex items-center gap-1 w-max">
+                                                <Sparkles className="w-3 h-3" /> Best value
+                                            </div>
+                                        )}
+                                        <h2 className="text-sm font-semibold text-slate-600">{plan.name}</h2>
+                                        <div className="mt-2 flex items-baseline gap-1">
+                                            <span className="text-3xl font-semibold tracking-tight">₹{plan.price}</span>
+                                        </div>
+                                        <div className="text-xs font-medium text-teal-700 mt-1 mb-5 min-h-4">
+                                            {extra?.note || `${plan.duration_days} ${plan.duration_days === 1 ? 'day' : 'days'}`}
+                                        </div>
 
-                                <button
-                                    onClick={() => handlePayment('subscription', plan.id)}
-                                    disabled={loading}
-                                    className={`mt-auto py-3 rounded-xl font-semibold text-sm transition-colors active:scale-[0.98] disabled:opacity-50 ${plan.recommended ? 'bg-coral-700 text-white hover:bg-coral-800' : 'bg-teal-900 text-white hover:bg-teal-800'}`}
-                                >
-                                    Choose plan
-                                </button>
-                            </div>
-                        ))}
-                    </div>
+                                        <button
+                                            onClick={() => handlePayment('subscription', plan.id)}
+                                            disabled={loading}
+                                            className={`mt-auto py-3 rounded-xl font-semibold text-sm transition-colors active:scale-[0.98] disabled:opacity-50 ${best ? 'bg-coral-700 text-white hover:bg-coral-800' : 'bg-teal-900 text-white hover:bg-teal-800'}`}
+                                        >
+                                            Choose plan
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
 
                     <div className="mt-10 flex flex-wrap justify-center gap-x-8 gap-y-3 text-slate-600 text-sm">
                         <div className="flex items-center gap-2">
