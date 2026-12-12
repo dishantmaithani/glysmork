@@ -9,7 +9,7 @@ import { usePathname } from 'next/navigation';
  */
 export default function SiteFooter() {
     const pathname = usePathname() || '';
-    const fullScreen = /^\/messages\/.+/.test(pathname) || pathname.startsWith('/chat/') || pathname.startsWith('/video-match');
+    const fullScreen = /^\/messages\/.+/.test(pathname) || pathname.startsWith('/chat/') || pathname.startsWith('/video-match') || pathname.startsWith('/onboarding');
     if (fullScreen) return null;
     return (
         <footer className="w-full py-4 px-6 text-center text-xs font-medium bg-white border-t border-sand-200 flex flex-wrap justify-center gap-x-6 gap-y-1 mt-auto shrink-0 relative z-40">

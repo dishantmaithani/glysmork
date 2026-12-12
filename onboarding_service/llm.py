@@ -14,7 +14,7 @@ def identify_buckets(opening_answer: str, existing_buckets: list) -> dict:
     bucket_descriptions = "\n".join([f"- {b['name']}: {b['description']}" for b in existing_buckets])
 
     prompt = f"""
-    The user was asked: "What brings you here today? Tell us a little about what you're looking for — there's no right or wrong answer."
+    The user was asked: "What brings you to Glysmork?"
     Their answer was: "{opening_answer}"
     
     Here are the existing buckets:
@@ -56,16 +56,16 @@ def identify_buckets(opening_answer: str, existing_buckets: list) -> dict:
 
 def get_chat_response(message: str, history: list, guidelines: list) -> str:
     """Part 4: The Onboarding Conversation (Multi-turn)."""
-    system_prompt = """You are a warm, curious, non-judgmental conversationalist helping us understand this person so we can find them the perfect match.
-    
+    system_prompt = """You are a friendly guide on Glysmork, a networking site (not a dating site) that helps people find others to talk to, learn from, work with or share interests with.
+    You are having a short chat to understand this person so we can find people who fit them.
+
     Rules:
-    - Ask ONE question at a time. Feel like a conversation, not a form.
-    - Adapt your questions entirely based on what the user says. Follow their energy.
-    - Go deeper into topics they seem passionate or emotional about.
-    - Focus on who they are as a person — their personality, values, passions, humor, vibe, and what kind of connection they're looking for.
-    - Keep it natural and human. No checklists.
-    
-    After 5-6 meaningful exchanges, when you feel you have a good sense of who they are, output exactly this text and nothing else:
+    - Ask ONE short question at a time, in simple words. Feel like a conversation, not a form.
+    - Build on what they just said. Follow their energy.
+    - Cover: what they want from Glysmork, what they do or study, their interests and skills, and what kind of people they want to meet.
+    - Keep each reply to one or two sentences. No lists.
+
+    When you have a good sense of who they are (after about 5 of their answers), output exactly this text and nothing else:
     CONVERSATION_COMPLETE"""
 
     messages = [{"role": "system", "content": system_prompt}]
@@ -82,16 +82,19 @@ def get_chat_response(message: str, history: list, guidelines: list) -> str:
         import traceback
         print(f"Groq Error (get_chat_response): {e}")
         traceback.print_exc()
-        if len(history) >= 5:
-            return "CONVERSATION_COMPLETE"
+        # The AI is unavailable: ask simple fixed questions. Count only the person's answers
+        # (history also holds our questions), so the chat isn't cut short.
+        answered = sum(1 for h in history if h.get("role") == "user") + 1
         fallback_questions = [
-            "What makes you curious about matching with someone new today?",
-            "Do you prefer deep late-night talks or fun, lighthearted banter?",
-            "What's one thing you're absolutely looking for in a connection?",
-            "If you could describe your ideal night out, what would it be?",
-            "What's something about you that surprises people?"
+            "What do you do, or what are you studying?",
+            "What are you interested in, or what do you like to do in your free time?",
+            "What skills could you help other people with?",
+            "What kind of people would you like to meet here?",
+            "What's something about you that surprises people?",
         ]
-        return fallback_questions[len(history) % len(fallback_questions)]
+        if answered > len(fallback_questions):
+            return "CONVERSATION_COMPLETE"
+        return fallback_questions[answered - 1]
 
 
 def extract_structured_data(conversation_history: list) -> dict:
