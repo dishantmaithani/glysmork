@@ -33,7 +33,8 @@ class Command(BaseCommand):
                             help='Show what would match without creating rooms or notifications')
 
     def handle(self, *args, **options):
-        from matchmaking.engine import run_hybrid_discovery, rank_by_profile_similarity, has_profile_data
+        from matchmaking.engine import (run_hybrid_discovery, rank_by_profile_similarity,
+                                        has_profile_data, parse_intent_to_ast)
         dry = options.get('dry_run')
         self.stdout.write(self.style.SUCCESS(f'Offline matchmaking started{" (dry run)" if dry else ""}'))
 
@@ -84,7 +85,15 @@ class Command(BaseCommand):
                         continue
                     matches = rank_by_profile_similarity(me, candidates)
                 else:
-                    matches, _ = run_hybrid_discovery(search.intent, candidates, searcher_profile=me)
+                    # Ask the AI to read the search only the first time; reuse it after that.
+                    if not search.parsed_ast:
+                        search.parsed_ast = parse_intent_to_ast(search.intent)
+                        if not dry:
+                            search.save(update_fields=['parsed_ast'])
+                    # mutual=False: don't ask the AI to read each candidate's own search
+                    # on every run (that part only matters for live searches).
+                    matches, _ = run_hybrid_discovery(search.intent, candidates, searcher_profile=me,
+                                                      searcher_ast=search.parsed_ast, mutual=False)
             except Exception as e:
                 self.stdout.write(self.style.ERROR(f'  {user.username}: engine error: {e}'))
                 continue

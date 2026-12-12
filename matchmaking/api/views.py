@@ -123,7 +123,11 @@ class JoinMatchmakingView(APIView):
                     'gender_filter': gender_filter,
                     'language_filter': language_filter,
                     'is_active': True,
-                    'daily_refresh_timestamp': timezone.now()
+                    'daily_refresh_timestamp': timezone.now(),
+                    # a new search starts fresh (before, a search that had already found
+                    # 4 matches stayed "full", so later searches were never processed)
+                    'matches_found': 0,
+                    'parsed_ast': None,
                 }
             )
             # Proceed to execute the search immediately.
