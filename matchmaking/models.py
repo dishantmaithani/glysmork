@@ -82,6 +82,9 @@ class OfflineSearch(models.Model):
     
     daily_refresh_timestamp = models.DateTimeField(auto_now=True)
     matches_found = models.IntegerField(default=0)
+    # The search as the AI understood it. Worked out once and reused by every run of
+    # process_offline_matches, so a saved search costs one AI request, not one per run.
+    parsed_ast = models.JSONField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
 
     def __str__(self):

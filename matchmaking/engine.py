@@ -641,7 +641,7 @@ def _extract_profile_vec(profile):
     return None
 
 
-def run_hybrid_discovery(intent_string, profiles_qs, searcher_profile=None):
+def run_hybrid_discovery(intent_string, profiles_qs, searcher_profile=None, searcher_ast=None, mutual=True):
     """
     Full Matching Pipeline:
       1. HARD FILTERS   – Skip candidates who violate static dealbreakers (zero CPU wasted).
@@ -655,7 +655,9 @@ def run_hybrid_discovery(intent_string, profiles_qs, searcher_profile=None):
     MATCH_STATS["total_searches"] += 1
     
     # Step 1: Parse the searcher's intent into an AST (one LLM call for the whole batch)
-    searcher_ast = parse_intent_to_ast(intent_string)
+    # (a caller that already has it, like the saved-search job, passes it in: no AI call)
+    if searcher_ast is None:
+        searcher_ast = parse_intent_to_ast(intent_string)
     print("Parsed Searcher AST:", json.dumps(searcher_ast, indent=2))
     
     evaluator = MatchEvaluator()
@@ -712,7 +714,8 @@ def run_hybrid_discovery(intent_string, profiles_qs, searcher_profile=None):
             cand_recent = bool(ls and ls >= _tz.now() - _td(minutes=30))
         except Exception:
             pass
-        if (searcher_profile
+        if (mutual
+            and searcher_profile
             and cand_recent
             and len(cand_intent) > 3
             and not cand_intent.lower().startswith(SYSTEM_INTENT_PREFIXES)):
