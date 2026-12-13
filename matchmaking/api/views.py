@@ -313,7 +313,7 @@ class JoinMatchmakingView(APIView):
             if candidates_with_reasons == "NO_ONLINE_CANDIDATES":
                 return Response({
                     "status": "no_online_users",
-                    "message": "Nobody is on Glysmork yet who can be matched. Try again later or invite people you know."
+                    "message": "Nobody is online right now who matches. Try \"Everyone\" to include people who are offline."
                 })
             elif candidates_with_reasons:
                 user.profile.successful_searches += 1
@@ -413,16 +413,18 @@ class JoinMatchmakingView(APIView):
         candidates_qs = candidates_qs.exclude(user_id__in=friend_ids)
 
         # --- PRE-FILTER: who can be found ---
-        # People online right now (seen in the last 2 minutes), plus people who are
-        # offline but allow it (available_for_offline_search, on by default with an
-        # opt-out). Before, live search looked ONLY at people online in the last 2
-        # minutes, so with few users it nearly always said "no one is online".
+        # "Online now" (is_offline False): ONLY people online right now, as the
+        # dashboard promises ("Only people online right now."). Before, this also let in
+        # every offline profile with available_for_offline_search on (the default), so
+        # offline people showed up in "Online now" results.
+        # "Everyone" (is_offline True): anyone who allows offline search.
+        # When nobody online matches, the dashboard already offers to search everyone.
         from django.utils import timezone
         from datetime import timedelta
         two_mins_ago = timezone.now() - timedelta(minutes=2)
         if not is_offline:
-            candidates_qs = candidates_qs.filter(
-                Q(last_seen__gte=two_mins_ago) | Q(available_for_offline_search=True))
+            # Coarse DB cut here; the exact is_online() check runs on the candidates below.
+            candidates_qs = candidates_qs.filter(last_seen__gte=two_mins_ago)
         else:
             candidates_qs = candidates_qs.filter(available_for_offline_search=True)
 
@@ -443,6 +445,11 @@ class JoinMatchmakingView(APIView):
         else:
             # Most recently active first, so online people are always in the pool
             candidates = list(candidates_qs.order_by('-last_seen')[:MAX_CANDIDATES])
+
+        if not is_offline:
+            # Same rule the results use for their "Online now" badge (1 minute, or a live
+            # socket), so nobody in "Online now" results is labelled "Offline".
+            candidates = [p for p in candidates if p.is_online()]
 
         if not candidates and any_filter and pool_before_filters:
             return "FILTERED_OUT"
