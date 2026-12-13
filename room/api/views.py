@@ -9,7 +9,7 @@ import uuid
 
 # Shared with the websocket consumers so REST and sockets use the SAME cache key
 # (session:<id>:messages) and de-duplicate by client_id.
-from room.consumers import _cache_get_messages, _cache_append_message, session_messages_key
+from room.consumers import _cache_get_messages, _cache_append_message, session_messages_key, delete_session_chat
 from room.models import Message, Room
 from .serializers import MessageSerializer
 from django.utils import timezone
@@ -96,6 +96,9 @@ class RoomCloseView(APIView):
             return Response({"error": "Room not found"}, status=status.HTTP_404_NOT_FOUND)
         room.is_active = False
         room.save(update_fields=['is_active'])
+        # Roulette/session chats are temporary: delete their messages once ended.
+        if room_name.startswith('session_'):
+            delete_session_chat(room_name)
         return Response({"status": "closed"})
 
 class ConversationListView(APIView):
@@ -441,6 +444,9 @@ class MessageListView(APIView):
         timestamp = timezone.now().isoformat()
 
         if room_name.startswith('session_'):
+            # An ended Roulette chat stays deleted: don't start storing messages again.
+            if room is not None and not room.is_active:
+                return Response({"error": "This chat has ended."}, status=status.HTTP_410_GONE)
             # EPHEMERAL: Save to Redis
             msg_id = f"eph_{uuid.uuid4().hex[:8]}"
             msg_data = {

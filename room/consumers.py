@@ -40,6 +40,25 @@ def session_messages_key(room_or_session_id):
     return f'session:{sid}:messages'
 
 
+def delete_session_chat(room_or_session_id):
+    """Delete a Roulette/session chat's messages and call log from Redis.
+    Called as soon as the chat is ended (End button / room closed), and when both
+    people have left. Roulette chats are temporary: nothing is kept after the chat ends.
+    A small 'had_messages' flag is kept for a day so the trust score can still count a
+    real conversation (it used to read the message list, which is now gone)."""
+    sid = str(room_or_session_id)
+    if sid.startswith('session_'):
+        sid = sid[len('session_'):]
+    c = _cache()
+    if c.get(session_messages_key(sid)) not in (None, '[]'):
+        c.set(f'session:{sid}:had_messages', True, timeout=86400)
+    c.delete_many([
+        session_messages_key(sid),
+        f'session:{sid}:calls',
+        f'session:{sid}:meta',
+    ])
+
+
 def _cache_get_messages(room_name):
     import json
     raw = _cache().get(session_messages_key(room_name)) or '[]'
@@ -1223,8 +1242,10 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 delta = (timezone.now() - (room.created_at or timezone.now())).total_seconds()
                 
                 msgs_raw = await _cache_get(f'session:{session_id}:messages')
-                has_messages = False
-                if msgs_raw:
+                # Messages may already be deleted (chat ended), so also check the flag
+                # delete_session_chat() leaves behind.
+                has_messages = bool(await _cache_get(f'session:{session_id}:had_messages'))
+                if msgs_raw and not has_messages:
                     try:
                         has_messages = len(json.loads(msgs_raw)) > 0
                     except: pass
@@ -1254,9 +1275,7 @@ class ChatConsumer(AsyncWebsocketConsumer):
             
             if len(users) == 0:
                 # Both users left -> delete session immediately
-                await _cache_delete(f'session:{session_id}:meta')
-                await _cache_delete(f'session:{session_id}:messages')
-                await _cache_delete(f'session:{session_id}:calls')
+                await sync_to_async(delete_session_chat)(session_id)
                 await _cache_delete(f'session:{session_id}:active')
             else:
                 # One user offline -> 10m TTL
@@ -1366,6 +1385,9 @@ class ChatConsumer(AsyncWebsocketConsumer):
                 self.room_group_name,
                 {'type': 'force_exit', 'sender': self.channel_name}
             )
+            # The chat was ended on purpose: delete its messages right away.
+            if self.room_name.startswith('session_'):
+                await sync_to_async(delete_session_chat)(self.room_name)
 
         elif message_type in ('typing_start', 'typing_stop'):
             await self.channel_layer.group_send(
