@@ -111,7 +111,9 @@ export default function ProfilePage() {
             return;
         }
         try {
-            const data = await fetchApi(`/users/profile/${storedUsername}/`);
+            // Own profile by login, not by the saved username (which can be out of date
+            // after a rename and then 404s as "Profile Error").
+            const data = await fetchApi(`/users/profile/`);
             setProfileData(data);
             if (data.image) {
                 // Legacy image handling removed
