@@ -98,6 +98,18 @@ function LoginContent() {
         }
     };
 
+    // New social users finish their profile (name, gender, age) on /signup, then onboarding.
+    // Returning users who never finished the onboarding quiz go straight to it.
+    const redirectAfterSocialLogin = (user: any) => {
+        if (user?.is_new_user) {
+            window.location.href = '/signup?setup=1';
+        } else if (user?.needs_onboarding) {
+            window.location.href = '/onboarding';
+        } else {
+            window.location.href = '/dashboard';
+        }
+    };
+
     const handleGoogleSuccess = async (credentialResponse: any) => {
         setIsLoading(true);
         try {
@@ -108,7 +120,7 @@ function LoginContent() {
             localStorage.setItem('user', JSON.stringify(data.user));
             if (data.access) localStorage.setItem('access_token', data.access);
             if (data.refresh) localStorage.setItem('refresh_token', data.refresh);
-            window.location.href = '/dashboard';
+            redirectAfterSocialLogin(data.user);
         } catch (error) {
             console.error(error);
             alert("Google login failed. Please try again.");
@@ -143,7 +155,7 @@ function LoginContent() {
             localStorage.setItem('user', JSON.stringify(data.user));
             if (data.access) localStorage.setItem('access_token', data.access);
             if (data.refresh) localStorage.setItem('refresh_token', data.refresh);
-            window.location.href = '/dashboard';
+            redirectAfterSocialLogin(data.user);
         } catch (error) {
             console.error(error);
             alert("Facebook login failed. Please try again.");

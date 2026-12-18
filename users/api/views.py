@@ -405,7 +405,9 @@ class GoogleLoginView(APIView):
                     "username": user.username,
                     "email": user.email,
                     "is_verified": profile.is_verified,
-                    "is_new_user": created
+                    "is_new_user": created,
+                    # Same test the onboarding page uses: no psychological profile yet = quiz not done.
+                    "needs_onboarding": not profile.psychological_profile
                 }
             }, status=status.HTTP_200_OK)
 
@@ -489,7 +491,9 @@ class FacebookLoginView(APIView):
                     "username": user.username,
                     "email": user.email,
                     "is_verified": profile.is_verified,
-                    "is_new_user": created
+                    "is_new_user": created,
+                    # Same test the onboarding page uses: no psychological profile yet = quiz not done.
+                    "needs_onboarding": not profile.psychological_profile
                 }
             }, status=status.HTTP_200_OK)
 

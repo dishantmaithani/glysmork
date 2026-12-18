@@ -40,7 +40,14 @@ export default function SignUp() {
         if (existingUser) {
             try {
                 const parsed = JSON.parse(existingUser);
-                if (parsed?.username) {
+                // Sent here from /login after a first-time Google/Facebook sign-in:
+                // show the profile step instead of bouncing to the dashboard.
+                const isSetup = new URLSearchParams(window.location.search).get('setup') === '1';
+                if (isSetup && parsed?.username) {
+                    setSignupMethod('social');
+                    setName(parsed.username);
+                    setStep(2);
+                } else if (parsed?.username) {
                     router.replace('/dashboard');
                 }
             } catch {}
@@ -73,8 +80,11 @@ export default function SignUp() {
         if (data.refresh) localStorage.setItem('refresh_token', data.refresh);
 
         if (data.user.is_new_user) {
+            setSignupMethod('social');
             setStep(2);
             setName(data.user.username || '');
+        } else if (data.user.needs_onboarding) {
+            window.location.href = '/onboarding';
         } else {
             window.location.href = '/dashboard';
         }
