@@ -33,14 +33,13 @@ export default function SignUp() {
     const [agreedToTerms, setAgreedToTerms] = useState(false);
 
     const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
-    const fbAppId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID || "";
 
     useEffect(() => {
         const existingUser = localStorage.getItem('user');
         if (existingUser) {
             try {
                 const parsed = JSON.parse(existingUser);
-                // Sent here from /login after a first-time Google/Facebook sign-in:
+                // Sent here from /login after a first-time Google sign-in:
                 // show the profile step instead of bouncing to the dashboard.
                 const isSetup = new URLSearchParams(window.location.search).get('setup') === '1';
                 if (isSetup && parsed?.username) {
@@ -52,26 +51,7 @@ export default function SignUp() {
                 }
             } catch {}
         }
-
-        // Initialize Facebook SDK
-        (window as any).fbAsyncInit = function() {
-            (window as any).FB.init({
-                appId      : fbAppId,
-                cookie     : true,
-                xfbml      : true,
-                version    : 'v18.0'
-            });
-        };
-        (function(d: Document, s: string, id: string) {
-            var js, fjs = d.getElementsByTagName(s)[0];
-            if (d.getElementById(id)) return;
-            js = d.createElement(s) as HTMLScriptElement; js.id = id;
-            js.src = "https://connect.facebook.net/en_US/sdk.js";
-            if (fjs && fjs.parentNode) {
-                fjs.parentNode.insertBefore(js, fjs);
-            }
-        }(document, 'script', 'facebook-jssdk'));
-    }, [router, fbAppId]);
+    }, [router]);
 
 
     const handleAuthSuccess = (data: any) => {
@@ -107,36 +87,6 @@ export default function SignUp() {
         }
     };
 
-    const handleFacebookLogin = () => {
-        if (!(window as any).FB) {
-            setErrorMsg("Facebook SDK not loaded yet. Please try again in a moment.");
-            return;
-        }
-        setIsSubmitting(true);
-        (window as any).FB.login((response: any) => {
-            if (response.authResponse) {
-                const accessToken = response.authResponse.accessToken;
-                verifyFacebookToken(accessToken);
-            } else {
-                setIsSubmitting(false);
-                console.log('User cancelled login or did not fully authorize.');
-            }
-        }, { scope: 'public_profile,email' });
-    };
-
-    const verifyFacebookToken = async (accessToken: string) => {
-        try {
-            const data = await fetchApi('/users/facebook-login/', {
-                method: 'POST',
-                body: JSON.stringify({ access_token: accessToken })
-            });
-            handleAuthSuccess(data);
-        } catch (error) {
-            console.error(error);
-            setErrorMsg("Facebook login failed. Please try again.");
-            setIsSubmitting(false);
-        }
-    };
 
     const handleEmailContinue = (e: React.FormEvent) => {
         e.preventDefault();
@@ -338,16 +288,6 @@ export default function SignUp() {
                                         />
                                     </div>
                                     
-                                    <button
-                                        onClick={handleFacebookLogin}
-                                        disabled={isSubmitting || !agreedToTerms}
-                                        className="flex items-center justify-center gap-3 w-full max-w-[320px] bg-white border border-slate-200 py-2.5 rounded-full hover:bg-slate-50 transition-all font-medium text-sm text-slate-700 shadow-sm"
-                                    >
-                                        <svg className="w-5 h-5 text-[#1877F2]" fill="currentColor" viewBox="0 0 24 24">
-                                            <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-                                        </svg>
-                                        Signup with Facebook
-                                    </button>
                                     
                                     <div className="w-full max-w-[320px] flex items-center gap-4 my-2">
                                         <div className="h-px bg-slate-200 flex-1" />
