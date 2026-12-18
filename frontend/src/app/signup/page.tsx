@@ -140,8 +140,13 @@ export default function SignUp() {
                 });
 
                 // Update local user data
+                // The profile API returns the new name under data.user. Before, the saved
+                // username stayed the OLD one, so this browser opened the wrong chats.
                 const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
-                localStorage.setItem('user', JSON.stringify({ ...currentUser, ...data }));
+                localStorage.setItem('user', JSON.stringify({
+                    ...currentUser,
+                    username: data?.user?.username || name,
+                }));
 
                 router.push('/onboarding');
             }

@@ -8,6 +8,7 @@ import Link from 'next/link';
 import Avatar from '@/components/Avatar';
 import { useCall } from '@/components/CallProvider';
 import { fetchApi, getMediaUrl, getWsBase, API_BASE_URL } from '@/lib/api';
+import { callLabel } from '@/lib/callLabel';
 
 type DmMessage = {
     id: any;
@@ -536,8 +537,8 @@ export default function DMPage() {
                                                 <Icon className="w-4 h-4" />
                                             </div>
                                             <div className="flex flex-col">
-                                                <span className="text-[13px] font-semibold text-slate-800 first-letter:uppercase">
-                                                    {msg.call_mode} call {msg.call_status}
+                                                <span className="text-[13px] font-semibold text-slate-800">
+                                                    {callLabel(msg.call_mode, msg.call_status)}
                                                 </span>
                                                 <span className="text-[11px] font-medium text-slate-500 flex items-center gap-2 mt-0.5">
                                                     {msg.timestamp} {durationDisp && `• ${durationDisp}`}

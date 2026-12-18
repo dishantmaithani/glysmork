@@ -6,6 +6,7 @@ import { Send, LogOut, UserPlus, Phone, Video, VideoOff, Check, AlertTriangle, F
 import Logo from '@/components/Logo';
 import { useCall } from '@/components/CallProvider';
 import { fetchApi, getWsBase } from '@/lib/api';
+import { callLabel } from '@/lib/callLabel';
 import { useRouter } from 'next/navigation';
 
 interface ChatMessage {
@@ -584,7 +585,7 @@ export default function ChatRoom() {
                                             <Icon className="w-3.5 h-3.5" />
                                         </div>
                                         <span className="text-slate-600 text-xs font-medium">
-                                            {msg.call_mode === 'video' ? 'Video' : 'Audio'} call {msg.call_status} {durationDisp && `· ${durationDisp}`}
+                                            {callLabel(msg.call_mode, msg.call_status)} {durationDisp && `· ${durationDisp}`}
                                         </span>
                                     </div>
                                 </motion.div>

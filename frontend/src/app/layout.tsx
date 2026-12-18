@@ -52,6 +52,7 @@ import IncomingCallUI from "@/components/IncomingCallUI";
 import ActiveCallUI from "@/components/ActiveCallUI";
 import RouteChangeDispatcher from "@/components/RouteChangeDispatcher";
 import SiteFooter from "@/components/SiteFooter";
+import UserSync from "@/components/UserSync";
 
 export default function RootLayout({
   children,
@@ -73,6 +74,7 @@ export default function RootLayout({
         >
           <NotificationProvider>
             <RouteChangeDispatcher />
+            <UserSync />
             <CallProvider>
               <div className="flex flex-col min-h-screen">
                 <main className="flex-1 flex flex-col">
