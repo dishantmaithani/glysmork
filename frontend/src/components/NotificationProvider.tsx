@@ -32,6 +32,9 @@ export default function NotificationProvider({ children }: { children: React.Rea
     const [isOnline, setIsOnline] = useState(false);
     const [notifications, setNotifications] = useState<any[]>([]);
     const pingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+    // Call signals sent while the socket is reconnecting. Before, they were dropped, so a
+    // brief network blip in the middle of call setup left the call hanging halfway.
+    const pendingSignals = useRef<{ data: any; at: number }[]>([]);
 
     // Tracks current pathname without stale closures
     const pathnameRef = useRef<string>(typeof window !== 'undefined' ? window.location.pathname : '/');
@@ -143,6 +146,10 @@ export default function NotificationProvider({ children }: { children: React.Rea
             ws.onopen = () => {
                 retryDelay = 2000;
                 setIsOnline(true);
+                // Flush queued call signals (older than 20 s are stale: the call is over)
+                const fresh = pendingSignals.current.filter(p => Date.now() - p.at < 20000);
+                pendingSignals.current = [];
+                fresh.forEach(p => ws.send(JSON.stringify(p.data)));
                 if (pingIntervalRef.current) clearInterval(pingIntervalRef.current);
                 pingIntervalRef.current = setInterval(() => {
                     if (ws.readyState === WebSocket.OPEN) {
@@ -166,6 +173,10 @@ export default function NotificationProvider({ children }: { children: React.Rea
                         window.dispatchEvent(new CustomEvent('sys_call_declined', { detail: data }));
                     } else if (data.type === 'call_ended') {
                         window.dispatchEvent(new CustomEvent('sys_call_ended', { detail: data }));
+                    } else if (data.type === 'call_failed') {
+                        window.dispatchEvent(new CustomEvent('sys_call_failed', { detail: data }));
+                    } else if (data.type === 'call_renegotiate') {
+                        window.dispatchEvent(new CustomEvent('sys_call_renegotiate', { detail: data }));
                     } else if (data.type === 'friend_message' || data.type === 'session_message') {
                         if (data.notif_key) {
                             // The poll will see this same notification — don't toast it twice
@@ -254,7 +265,9 @@ export default function NotificationProvider({ children }: { children: React.Rea
             window.dispatchEvent(new CustomEvent('ws_debug_send', { detail: data }));
             wsRef.current.send(JSON.stringify(data));
         } else {
-            console.warn("Cannot send signal, WS not open");
+            // Reconnecting: send it as soon as the socket is back
+            pendingSignals.current.push({ data: { type, ...payload }, at: Date.now() });
+            if (pendingSignals.current.length > 200) pendingSignals.current.shift();
         }
     }, []);
 

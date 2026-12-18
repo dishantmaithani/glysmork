@@ -8,6 +8,7 @@ import { useCall } from './CallProvider';
 export default function ActiveCallUI() {
     const { 
         callState, 
+        mediaState,
         duration, 
         isMuted, 
         isRemoteMuted, 
@@ -25,16 +26,24 @@ export default function ActiveCallUI() {
     // Show the other person's whole picture by default. "Fill" crops it to fill the screen,
     // which zoomed in a lot when a phone (tall video) called a PC (wide screen) or the reverse.
     const [fill, setFill] = useState(false);
+    // Browsers (iPhone Safari especially) sometimes refuse to start video with sound on
+    // their own. Then we show a "Tap to start video" button instead of a black screen.
+    const [needsTap, setNeedsTap] = useState(false);
+    const playRemote = () => {
+        const el = (incomingCallData?.mode === 'video' ? remoteVideoRef.current : audioRef.current) as HTMLMediaElement | null;
+        el?.play().then(() => setNeedsTap(false)).catch(() => setNeedsTap(true));
+    };
 
     useEffect(() => {
         if (remoteStream) {
             if (incomingCallData?.mode === 'video' && remoteVideoRef.current) {
-                remoteVideoRef.current.srcObject = remoteStream;
+                if (remoteVideoRef.current.srcObject !== remoteStream) remoteVideoRef.current.srcObject = remoteStream;
+                playRemote();
             } 
             // Fallback for audio mode or if video wasn't hooked
             if (incomingCallData?.mode !== 'video' && audioRef.current) {
-                audioRef.current.srcObject = remoteStream;
-                audioRef.current.play().catch(e => console.error("Audio play failed", e));
+                if (audioRef.current.srcObject !== remoteStream) audioRef.current.srcObject = remoteStream;
+                playRemote();
             }
         }
     }, [remoteStream, incomingCallData?.mode, callState]);
@@ -95,6 +104,24 @@ export default function ActiveCallUI() {
                             />
                         </div>
                     </div>
+                )}
+
+                {/* Media status: answered but video not flowing yet, or recovering from a drop */}
+                {callState === 'connected' && (mediaState === 'connecting' || mediaState === 'reconnecting') && (
+                    <div className="absolute inset-x-0 top-1/3 z-30 flex justify-center pointer-events-none">
+                        <div className="flex items-center gap-3 bg-black/60 text-white text-sm font-medium px-5 py-3 rounded-full">
+                            <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                            {mediaState === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'}
+                        </div>
+                    </div>
+                )}
+                {needsTap && callState === 'connected' && (
+                    <button
+                        onClick={playRemote}
+                        className="absolute inset-x-0 mx-auto top-1/2 w-max z-40 bg-white text-slate-900 font-semibold text-sm px-6 py-3 rounded-full shadow-lg"
+                    >
+                        Tap to start {isVideo ? 'video' : 'audio'}
+                    </button>
                 )}
 
                 {/* Fit / fill switch (outside the video layer so it can be tapped) */}

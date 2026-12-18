@@ -2,11 +2,18 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useNotification } from './NotificationProvider';
+import { fetchApi } from '@/lib/api';
 
 export type CallState = 'idle' | 'calling' | 'ringing' | 'connected' | 'ended';
+// Whether audio/video is actually flowing. callState 'connected' only means the other
+// person accepted; the media link can still be connecting, reconnecting or broken.
+export type MediaState = 'idle' | 'connecting' | 'connected' | 'reconnecting';
 
 interface CallContextProps {
     callState: CallState;
+    mediaState: MediaState;
+    /** Short message about the last call problem (offline, busy, connection lost), or null */
+    callNotice: string | null;
     remoteStream: MediaStream | null;
     localStream: MediaStream | null;
     incomingCallData: IncomingCallData | null;
@@ -40,6 +47,24 @@ export const useCall = () => {
 };
 
 const RING_TIMEOUT_MS = 30000;
+const RECONNECT_GRACE_MS = 4000;     // 'disconnected' this long => try an ICE restart
+const GIVE_UP_MS = 25000;            // still no media this long after a drop => end the call
+const MAX_ICE_RESTARTS = 2;
+
+const FALLBACK_ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
+
+// Camera settings: 640x480 @ up to 24-30 fps is plenty for a phone-sized call and keeps
+// the stream smooth on mobile data (the browser default could be 720p+ and stutter).
+const VIDEO_CONSTRAINTS: MediaTrackConstraints = {
+    width: { ideal: 640 },
+    height: { ideal: 480 },
+    frameRate: { ideal: 24, max: 30 },
+    facingMode: 'user',
+};
+export const getCallMedia = (mode: 'audio' | 'video') => navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    video: mode === 'video' ? VIDEO_CONSTRAINTS : false,
+});
 
 export default function CallProvider({ children }: { children: React.ReactNode }) {
     const { sendSignal } = useNotification();
@@ -56,6 +81,27 @@ export default function CallProvider({ children }: { children: React.ReactNode }
     const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
     const [localStream, setLocalStreamState] = useState<MediaStream | null>(null);
     const localStreamRef = useRef<MediaStream | null>(null);
+
+    const [mediaState, setMediaStateRaw] = useState<MediaState>('idle');
+    const mediaStateRef = useRef<MediaState>('idle');
+    const setMediaState = (m: MediaState) => { mediaStateRef.current = m; setMediaStateRaw(m); };
+    const [callNotice, setCallNotice] = useState<string | null>(null);
+    const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const showNotice = (msg: string) => {
+        setCallNotice(msg);
+        if (noticeTimer.current) clearTimeout(noticeTimer.current);
+        noticeTimer.current = setTimeout(() => setCallNotice(null), 5000);
+    };
+
+    // Only stop camera/mic tracks we opened ourselves. A page that passes its own preview
+    // stream (Roulette) keeps it: before, hanging up killed that camera and the NEXT match
+    // was sent a dead camera, so the other person saw no video.
+    const ownsLocalStream = useRef(false);
+    const isCallerRef = useRef(false);
+    const iceRestarts = useRef(0);
+    const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const giveUpTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const iceServersCache = useRef<{ servers: RTCIceServer[]; expiresAt: number } | null>(null);
 
     const [isMuted, setIsMuted] = useState(false);
     const isMutedRef = useRef(false);
@@ -78,11 +124,29 @@ export default function CallProvider({ children }: { children: React.ReactNode }
         setIncomingCallData(d);
     };
 
-    const rtcConfig: RTCConfiguration = {
-        iceServers: [
-            { urls: 'stun:stun.l.google.com:19302' },
-            // A TURN server is still needed for calls over mobile data / strict NATs.
-        ]
+    // STUN + time-limited TURN logins from our API. TURN relays the call through our
+    // server when a direct connection is impossible (mobile data, strict NATs).
+    const getIceServers = async (): Promise<RTCIceServer[]> => {
+        const cached = iceServersCache.current;
+        if (cached && Date.now() / 1000 < cached.expiresAt - 300) return cached.servers;
+        try {
+            const data = await fetchApi('/calls/ice-servers/');
+            const servers: RTCIceServer[] = data?.ice_servers?.length ? data.ice_servers : FALLBACK_ICE_SERVERS;
+            iceServersCache.current = {
+                servers,
+                expiresAt: data?.expires_at || Date.now() / 1000 + 300,
+            };
+            return servers;
+        } catch {
+            return FALLBACK_ICE_SERVERS;
+        }
+    };
+
+    const clearRecoveryTimers = () => {
+        if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
+        if (giveUpTimer.current) clearTimeout(giveUpTimer.current);
+        reconnectTimer.current = null;
+        giveUpTimer.current = null;
     };
 
     const startDurationTimer = () => {
@@ -106,9 +170,14 @@ export default function CallProvider({ children }: { children: React.ReactNode }
             peerConnection.current.close();
             peerConnection.current = null;
         }
-        if (localStreamRef.current) {
+        clearRecoveryTimers();
+        if (localStreamRef.current && ownsLocalStream.current) {
             localStreamRef.current.getTracks().forEach(track => track.stop());
         }
+        ownsLocalStream.current = false;
+        isCallerRef.current = false;
+        iceRestarts.current = 0;
+        setMediaState('idle');
         setLocalStream(null);
         setRemoteStream(null);
         setCallState('idle');
@@ -168,8 +237,57 @@ export default function CallProvider({ children }: { children: React.ReactNode }
         };
     };
 
-    const setupPeerConnection = () => {
-        const pc = new RTCPeerConnection(rtcConfig);
+    // Caller only (avoids both sides restarting at once): get fresh network paths and
+    // send a new offer over the existing call.
+    const restartIce = async () => {
+        const pc = peerConnection.current;
+        if (!pc || !activeCallId.current || !isCallerRef.current) return;
+        if (iceRestarts.current >= MAX_ICE_RESTARTS) return;
+        iceRestarts.current += 1;
+        try {
+            const offer = await pc.createOffer({ iceRestart: true });
+            await pc.setLocalDescription(offer);
+            signal('call_renegotiate', { call_id: activeCallId.current, sdp: offer });
+        } catch (err) {
+            console.error('[WEBRTC] ICE restart failed', err);
+        }
+    };
+
+    const onMediaLost = () => {
+        if (!activeCallId.current) return;
+        setMediaState('reconnecting');
+        if (!reconnectTimer.current) {
+            reconnectTimer.current = setTimeout(() => {
+                reconnectTimer.current = null;
+                if (mediaStateRef.current !== 'connected') restartIce();
+            }, RECONNECT_GRACE_MS);
+        }
+        if (!giveUpTimer.current) {
+            giveUpTimer.current = setTimeout(() => {
+                giveUpTimer.current = null;
+                if (mediaStateRef.current !== 'connected' && activeCallId.current) {
+                    showNotice('Connection lost. The call was ended.');
+                    signal('call_end', { call_id: activeCallId.current });
+                    cleanupCall();
+                }
+            }, GIVE_UP_MS);
+        }
+    };
+
+    // After answering, give the media link a fair chance; if it never connects, run the
+    // same recovery (ICE restart by the caller, then end with a message).
+    const onMediaLostIfNoMedia = () => {
+        setTimeout(() => {
+            if (activeCallId.current && callStateRef.current === 'connected'
+                && mediaStateRef.current === 'connecting') {
+                onMediaLost();
+            }
+        }, 12000);
+    };
+
+    const setupPeerConnection = async () => {
+        const iceServers = await getIceServers();
+        const pc = new RTCPeerConnection({ iceServers });
 
         pc.onicecandidate = (event) => {
             if (event.candidate && activeCallId.current) {
@@ -188,15 +306,20 @@ export default function CallProvider({ children }: { children: React.ReactNode }
         // so the callee's mute state was never sent to the caller.)
         pc.ondatachannel = (event) => attachDataChannel(event.channel);
 
-        pc.oniceconnectionstatechange = () => {
-            if (pc.iceConnectionState === 'failed') {
-                console.error("[WEBRTC ERROR] ICE Connection failed. This usually means a TURN server is required for this network.");
-            }
-        };
-
         pc.onconnectionstatechange = () => {
-            if (pc.connectionState === 'connected') {
+            if (peerConnection.current !== pc) return;
+            const st = pc.connectionState;
+            if (st === 'connected') {
+                clearRecoveryTimers();
+                iceRestarts.current = 0;
+                setMediaState('connected');
                 setCallState('connected');
+            } else if (st === 'disconnected' || st === 'failed') {
+                // Network dropped or the path broke: show "Reconnecting", try an ICE
+                // restart, and end the call cleanly if it can't recover.
+                console.warn(`[WEBRTC] connection ${st}`);
+                onMediaLost();
+                if (st === 'failed') restartIce();
             }
         };
 
@@ -241,8 +364,10 @@ export default function CallProvider({ children }: { children: React.ReactNode }
                 try {
                     await peerConnection.current.setRemoteDescription(new RTCSessionDescription(data.sdp_answer));
                     setCallState('connected');
+                    if (mediaStateRef.current !== 'connected') setMediaState('connecting');
                     await drainIceCandidates(peerConnection.current);
                     startDurationTimer();
+                    onMediaLostIfNoMedia();
                 } catch (err) {
                     console.error("[WEBRTC ERROR] Failed to set remote description:", err);
                 }
@@ -274,6 +399,39 @@ export default function CallProvider({ children }: { children: React.ReactNode }
             if (activeCallId.current && e.detail?.call_id === activeCallId.current) cleanupCall();
         };
 
+        // The server could not deliver our call (they're offline or already in a call).
+        // Before, this was ignored and the caller sat on "Calling..." for 30 seconds.
+        const handleCallFailed = (e: any) => {
+            const data = e.detail;
+            if (!activeCallId.current || data?.call_id !== activeCallId.current) return;
+            if (callStateRef.current !== 'calling') return;
+            const reason = data?.reason || '';
+            showNotice(/busy/i.test(reason) ? 'They are on another call right now.'
+                : /offline/i.test(reason) ? 'They are offline right now.'
+                : 'The call could not be connected.');
+            cleanupCall();
+        };
+
+        // ICE restart: the caller sends a new offer over the same call; we answer it.
+        const handleRenegotiate = async (e: any) => {
+            const data = e.detail;
+            const pc = peerConnection.current;
+            if (!pc || !data?.sdp || data.call_id !== activeCallId.current) return;
+            try {
+                await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+                if (data.sdp.type === 'offer') {
+                    const answer = await pc.createAnswer();
+                    await pc.setLocalDescription(answer);
+                    signal('call_renegotiate', { call_id: activeCallId.current, sdp: answer });
+                }
+                await drainIceCandidates(pc);
+            } catch (err) {
+                console.error('[WEBRTC] renegotiation failed', err);
+            }
+        };
+
+        window.addEventListener('sys_call_failed', handleCallFailed);
+        window.addEventListener('sys_call_renegotiate', handleRenegotiate);
         window.addEventListener('sys_incoming_call', handleIncomingCall);
         window.addEventListener('sys_call_answered', handleCallAnswered);
         window.addEventListener('sys_ice_candidate', handleIceCandidate);
@@ -281,6 +439,8 @@ export default function CallProvider({ children }: { children: React.ReactNode }
         window.addEventListener('sys_call_ended', handleCallEnded);
 
         return () => {
+            window.removeEventListener('sys_call_failed', handleCallFailed);
+            window.removeEventListener('sys_call_renegotiate', handleRenegotiate);
             window.removeEventListener('sys_incoming_call', handleIncomingCall);
             window.removeEventListener('sys_call_answered', handleCallAnswered);
             window.removeEventListener('sys_ice_candidate', handleIceCandidate);
@@ -300,10 +460,8 @@ export default function CallProvider({ children }: { children: React.ReactNode }
 
     const getMedia = async (mode: 'audio' | 'video' = 'audio') => {
         try {
-            const stream = await navigator.mediaDevices.getUserMedia({
-                audio: true,
-                video: mode === 'video'
-            });
+            const stream = await getCallMedia(mode);
+            ownsLocalStream.current = true;
             setLocalStream(stream);
             return stream;
         } catch (err) {
@@ -317,14 +475,19 @@ export default function CallProvider({ children }: { children: React.ReactNode }
             console.warn("[WEBRTC] Already in a call; ignoring startCall");
             return;
         }
+        // Claim the call slot right away so a double click / second auto-dial can't start
+        // a parallel call while we wait for the camera and ICE servers.
+        callStateRef.current = 'calling';
         const stream = existingStream || await getMedia(mode);
-        if (existingStream) setLocalStream(existingStream);
+        if (existingStream) { ownsLocalStream.current = false; setLocalStream(existingStream); }
         if (!stream) {
-            console.error("[WEBRTC ERROR] Could not get media stream. Call aborted.");
+            callStateRef.current = 'idle';
+            showNotice('Could not access your camera or microphone.');
             return;
         }
 
-        const pc = setupPeerConnection();
+        isCallerRef.current = true;
+        const pc = await setupPeerConnection();
         stream.getTracks().forEach(track => pc.addTrack(track, stream));
 
         // Caller side data channel (mute state in both directions)
@@ -344,6 +507,7 @@ export default function CallProvider({ children }: { children: React.ReactNode }
             context_id: contextId
         });
         setCallState('calling');
+        setMediaState('connecting');
 
         signal('call_offer', {
             to_username: targetUsername,
@@ -362,13 +526,14 @@ export default function CallProvider({ children }: { children: React.ReactNode }
         }
 
         const stream = existingStream || await getMedia(incoming.mode);
-        if (existingStream) setLocalStream(existingStream);
+        if (existingStream) { ownsLocalStream.current = false; setLocalStream(existingStream); }
         if (!stream) {
-            alert("Could not access your camera or microphone. Please ensure permissions are granted and the device is not in use by another tab.");
+            showNotice('Could not access your camera or microphone. Check permissions and close other tabs using it.');
             return;
         }
 
-        const pc = setupPeerConnection();
+        isCallerRef.current = false;
+        const pc = await setupPeerConnection();
         stream.getTracks().forEach(track => pc.addTrack(track, stream));
 
         try {
@@ -383,7 +548,10 @@ export default function CallProvider({ children }: { children: React.ReactNode }
             });
 
             setCallState('connected');
+            if (mediaStateRef.current !== 'connected') setMediaState('connecting');
             startDurationTimer();
+            // If media never starts (e.g. no route at all), don't leave a black screen forever
+            onMediaLostIfNoMedia();
         } catch (err) {
             console.error("[WEBRTC ERROR] Error during acceptCall flow:", err);
         }
@@ -433,14 +601,19 @@ export default function CallProvider({ children }: { children: React.ReactNode }
     const toggleMute = useCallback(() => implRef.current.toggleMuteImpl(), []);
 
     const value = useMemo(() => ({
-        callState, remoteStream, localStream, incomingCallData, duration, isMuted, isRemoteMuted,
+        callState, mediaState, callNotice, remoteStream, localStream, incomingCallData, duration, isMuted, isRemoteMuted,
         toggleMute, acceptCall, declineCall, endCall, startCall,
-    }), [callState, remoteStream, localStream, incomingCallData, duration, isMuted, isRemoteMuted,
+    }), [callState, mediaState, callNotice, remoteStream, localStream, incomingCallData, duration, isMuted, isRemoteMuted,
         toggleMute, acceptCall, declineCall, endCall, startCall]);
 
     return (
         <CallContext.Provider value={value}>
             {children}
+            {callNotice && (
+                <div role="status" className="fixed top-6 left-1/2 -translate-x-1/2 z-[10001] bg-slate-900 text-white text-sm font-medium px-5 py-3 rounded-full shadow-lg">
+                    {callNotice}
+                </div>
+            )}
         </CallContext.Provider>
     );
 }

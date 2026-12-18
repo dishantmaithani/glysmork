@@ -25,6 +25,7 @@ urlpatterns = [
     path('api/room/', include('room.api.urls')),
     path('api/matchmaking/', include('matchmaking.api.urls')),
     path('api/wallet/', include('wallet.urls')),
+    path('api/calls/', include('calls.urls')),
 ]
 
 from django.conf import settings

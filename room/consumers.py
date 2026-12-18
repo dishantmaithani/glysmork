@@ -387,8 +387,10 @@ class NotificationConsumer(AsyncWebsocketConsumer):
 
         await self.channel_layer.group_add(self.group_name, self.channel_name)
 
-        # Mark user online — 60 s heartbeat TTL
+        # Mark user online — 60 s heartbeat TTL. Also count open sockets (tabs/devices),
+        # so closing ONE tab no longer marks the user offline while another is still open.
         await _cache_set(f'user_online_{self.user.id}', True, timeout=60)
+        await _update_conn_count(f'notif_conns_{self.user.id}', 1)
 
         # Also stamp last_seen now (the online counter counts last_seen, and the 30 s
         # socket ping keeps it fresh — so the dashboard no longer needs its own heartbeat)
@@ -407,8 +409,13 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         if not self.user.is_authenticated:
             return
 
-        # Mark offline immediately
-        await _cache_delete(f'user_online_{self.user.id}')
+        # Mark offline only when this was the user's LAST open socket. (Before, closing any
+        # one tab deleted the flag, so calls to them failed as "offline" and an active call
+        # on their other tab could be ended after the 15 s grace period.) If the counter
+        # ever drifts high, the 60 s heartbeat TTL still clears the flag.
+        remaining = await _update_conn_count(f'notif_conns_{self.user.id}', -1)
+        if remaining <= 0:
+            await _cache_delete(f'user_online_{self.user.id}')
 
         # If they were in a call, end it unless they reconnect within the grace period
         active_call = await _cache_get(f'in_call_{self.user.id}')
@@ -878,6 +885,35 @@ class NotificationConsumer(AsyncWebsocketConsumer):
                 }
             )
 
+        elif msg_type == 'call_renegotiate':
+            # ICE restart after a network drop: forward the new offer/answer to the other
+            # participant of an ANSWERED call (same checks as ice_candidate).
+            call_id = data.get('call_id')
+            sdp = data.get('sdp')
+            if not isinstance(sdp, dict) or sdp.get('type') not in ('offer', 'answer'):
+                return
+            raw = await _cache_get(f'call:{call_id}')
+            if not raw:
+                return
+            call_meta = json.loads(raw)
+            if not call_meta.get('connected_at'):
+                return
+            if self.user.id not in (call_meta.get('caller_id'), call_meta.get('callee_id')):
+                return
+            target_peer_id = (
+                call_meta['callee_id']
+                if self.user.id == call_meta['caller_id']
+                else call_meta['caller_id']
+            )
+            await self.channel_layer.group_send(
+                f'user_{target_peer_id}',
+                {
+                    'type': 'call_renegotiate_forward',
+                    'call_id': call_id,
+                    'sdp': {'type': sdp['type'], 'sdp': str(sdp.get('sdp', ''))},
+                }
+            )
+
         elif msg_type == 'call_end':
             call_id = data.get('call_id')
             raw = await _cache_get(f'call:{call_id}')
@@ -1108,6 +1144,13 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             'type': 'ice_candidate',
             'call_id': event['call_id'],
             'candidate': event['candidate'],
+        }))
+
+    async def call_renegotiate_forward(self, event):
+        await self.send(text_data=json.dumps({
+            'type': 'call_renegotiate',
+            'call_id': event['call_id'],
+            'sdp': event['sdp'],
         }))
 
     async def call_ended_signal(self, event):

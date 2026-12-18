@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Video, VideoOff, Mic, MicOff, PhoneOff, RotateCcw, ArrowLeft, UserPlus, Check } from 'lucide-react';
-import { useCall } from '@/components/CallProvider';
+import { useCall, getCallMedia } from '@/components/CallProvider';
 import { fetchApi } from '@/lib/api';
 
 type Phase = 'searching' | 'connecting' | 'connected' | 'ended';
@@ -13,6 +13,7 @@ export default function VideoMatchPage() {
         localStream, 
         remoteStream, 
         callState, 
+        mediaState,
         duration,
         isRemoteMuted,
         endCall, 
@@ -38,6 +39,26 @@ export default function VideoMatchPage() {
     const remoteVideoRef = useRef<HTMLVideoElement>(null);
     const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const localCameraRef = useRef<MediaStream | null>(null);
+    const [needsTap, setNeedsTap] = useState(false);
+    const playRemote = () => {
+        remoteVideoRef.current?.play().then(() => setNeedsTap(false)).catch(() => setNeedsTap(true));
+    };
+
+    // Camera stream reused for every match. If its tracks ever ended (camera unplugged,
+    // permission revoked, OS took it), open a fresh one so the next partner gets video.
+    const ensureCamera = async (): Promise<MediaStream | null> => {
+        const cur = localCameraRef.current;
+        if (cur && cur.getTracks().length > 0 && cur.getTracks().every(t => t.readyState === 'live')) return cur;
+        try {
+            const stream = await getCallMedia('video');
+            localCameraRef.current = stream;
+            if (localVideoRef.current) localVideoRef.current.srcObject = stream;
+            return stream;
+        } catch (err) {
+            console.error('Camera access denied', err);
+            return null;
+        }
+    };
 
     // Get own username
     const getUsername = () => {
@@ -48,7 +69,7 @@ export default function VideoMatchPage() {
     useEffect(() => {
         const startCamera = async () => {
             try {
-                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                const stream = await getCallMedia('video');
                 localCameraRef.current = stream;
                 if (localVideoRef.current) {
                     localVideoRef.current.srcObject = stream;
@@ -76,7 +97,8 @@ export default function VideoMatchPage() {
     // Mirror remoteStream into the remote video element
     useEffect(() => {
         if (remoteStream && remoteVideoRef.current) {
-            remoteVideoRef.current.srcObject = remoteStream;
+            if (remoteVideoRef.current.srcObject !== remoteStream) remoteVideoRef.current.srcObject = remoteStream;
+            playRemote();
             setPhase('connected');
         }
     }, [remoteStream]);
@@ -88,7 +110,7 @@ export default function VideoMatchPage() {
         if (callState === 'ringing') {
             // Auto-accept if we get an incoming call while on this page
             console.log("Auto-accepting incoming call with existing stream...");
-            acceptCall(localCameraRef.current || undefined);
+            ensureCamera().then(stream => acceptCall(stream || undefined));
         }
         if (callState === 'ended' || callState === 'idle') {
             if (phase === 'connected') setPhase('ended');
@@ -171,8 +193,9 @@ export default function VideoMatchPage() {
                     
                     if (isCaller) {
                         console.log(`[ROULETTE] I am the designated caller for ${partner}. Re-using stream...`);
-                        setTimeout(() => {
-                            startCall(partner, 'video', response.room_name, localCameraRef.current || undefined);
+                        setTimeout(async () => {
+                            const stream = await ensureCamera();
+                            startCall(partner, 'video', response.room_name, stream || undefined);
                         }, 500);
                     } else {
                         console.log(`[ROULETTE] I am the receiver for ${partner}. Waiting for call...`);
@@ -226,6 +249,24 @@ export default function VideoMatchPage() {
                 playsInline
                 className={`absolute inset-0 w-full h-full object-contain bg-black transition-opacity duration-1000 ${phase === 'connected' ? 'opacity-100' : 'opacity-0'}`}
             />
+
+            {/* Media status / autoplay fallback */}
+            {phase === 'connected' && (mediaState === 'connecting' || mediaState === 'reconnecting') && (
+                <div className="absolute inset-x-0 top-1/3 z-30 flex justify-center pointer-events-none">
+                    <div className="flex items-center gap-3 bg-black/60 text-white text-sm font-medium px-5 py-3 rounded-full">
+                        <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                        {mediaState === 'reconnecting' ? 'Reconnecting…' : 'Connecting video…'}
+                    </div>
+                </div>
+            )}
+            {needsTap && phase === 'connected' && (
+                <button
+                    onClick={playRemote}
+                    className="absolute inset-x-0 mx-auto top-1/2 w-max z-50 bg-white text-slate-900 font-semibold text-sm px-6 py-3 rounded-full shadow-lg"
+                >
+                    Tap to start video
+                </button>
+            )}
 
             {/* Top Info Bar (Only when connected) */}
             <AnimatePresence>
