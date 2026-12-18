@@ -29,6 +29,20 @@ export default function ActiveCallUI() {
     // Browsers (iPhone Safari especially) sometimes refuse to start video with sound on
     // their own. Then we show a "Tap to start video" button instead of a black screen.
     const [needsTap, setNeedsTap] = useState(false);
+    // On video calls the controls float over the picture and hide after a few seconds;
+    // tapping the video brings them back (like WhatsApp), so faces aren't covered.
+    const [controlsVisible, setControlsVisible] = useState(true);
+    const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const showControls = () => {
+        setControlsVisible(true);
+        if (hideTimer.current) clearTimeout(hideTimer.current);
+        hideTimer.current = setTimeout(() => setControlsVisible(false), 4000);
+    };
+    useEffect(() => {
+        if (callState === 'connected' && incomingCallData?.mode === 'video') showControls();
+        return () => { if (hideTimer.current) clearTimeout(hideTimer.current); };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [callState]);
     const playRemote = () => {
         const el = (incomingCallData?.mode === 'video' ? remoteVideoRef.current : audioRef.current) as HTMLMediaElement | null;
         el?.play().then(() => setNeedsTap(false)).catch(() => setNeedsTap(true));
@@ -88,13 +102,13 @@ export default function ActiveCallUI() {
                             ref={remoteVideoRef} 
                             autoPlay 
                             playsInline 
-                            onClick={() => setFill(f => !f)}
+                            onClick={() => (controlsVisible ? setControlsVisible(false) : showControls())}
                             className={`w-full h-full ${fill ? 'object-cover' : 'object-contain'}`}
                         />
 
                         
                         {/* Local Video (Floating PiP) */}
-                        <div className="absolute top-20 right-4 sm:top-8 sm:right-8 w-24 h-32 sm:w-32 sm:h-44 bg-slate-900 border-4 border-white rounded-[20px] sm:rounded-[24px] overflow-hidden shadow-[0_10px_40px_-10px_rgba(0,0,0,0.3)] z-20">
+                        <div className="absolute top-14 right-3 sm:top-8 sm:right-8 w-24 h-32 sm:w-32 sm:h-44 bg-slate-900 border-2 border-white/80 rounded-2xl overflow-hidden shadow-[0_10px_40px_-10px_rgba(0,0,0,0.3)] z-20">
                             <video 
                                 ref={localVideoRef} 
                                 autoPlay 
@@ -124,19 +138,7 @@ export default function ActiveCallUI() {
                     </button>
                 )}
 
-                {/* Fit / fill switch (outside the video layer so it can be tapped) */}
-                {isVideo && callState === 'connected' && (
-                    <button
-                    onClick={() => setFill(f => !f)}
-                    aria-label={fill ? 'Show whole video' : 'Fill the screen'}
-                    className="absolute bottom-36 right-4 sm:right-8 z-40 flex items-center gap-1.5 bg-black/50 hover:bg-black/70 text-white text-xs font-medium px-3 py-2 rounded-full"
-                >
-                    {fill ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-                    {fill ? 'Fit' : 'Fill'}
-                </button>
-                )}
-
-                <div className={`relative z-20 flex flex-col items-center flex-1 justify-center w-full max-w-md px-6 ${isVideo ? 'justify-end pb-32' : ''}`}>
+                <div className={`relative z-20 flex flex-col items-center flex-1 justify-center w-full max-w-md px-6 ${isVideo ? 'justify-end' : ''}`}>
                     
                     {/* Remote User Profile (Only for Audio or Loading Video) */}
                     {(!isVideo || callState === 'calling') && (
@@ -174,9 +176,11 @@ export default function ActiveCallUI() {
                         </h2>
                     )}
                     
-                    <div className={`text-[15px] font-medium flex items-center gap-3 bg-white shadow-sm px-6 py-2.5 rounded-full border border-slate-200/80 ${isVideo && callState === 'connected' ? 'absolute top-8 left-8 text-slate-800' : 'mb-12 text-slate-600'}`}>
+                    <div className={isVideo && callState === 'connected'
+                        ? `absolute top-4 left-4 z-30 flex items-center gap-2 bg-black/40 backdrop-blur-sm text-white text-xs font-medium px-3 py-1.5 rounded-full transition-opacity duration-300 ${controlsVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'}`
+                        : 'text-[15px] font-medium flex items-center gap-3 bg-white shadow-sm px-6 py-2.5 rounded-full border border-slate-200/80 mb-12 text-slate-600'}>
                         {isVideo && callState === 'connected' && (
-                            <span className="text-slate-900 text-sm tracking-widest uppercase mr-3 font-bold">{incomingCallData.caller_username}</span>
+                            <span className="text-white text-xs tracking-wider uppercase mr-1 font-semibold max-w-[40vw] truncate">{incomingCallData.caller_username}</span>
                         )}
                         <span className="relative flex h-3 w-3">
                             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -187,21 +191,50 @@ export default function ActiveCallUI() {
                     </div>
 
                     {/* Controls */}
-                    <div className={`flex items-center justify-center gap-8 ${isVideo ? 'absolute bottom-8 bg-white/90 px-10 py-5 rounded-full border border-slate-200/60 shadow-xl' : 'mt-8'}`}>
-                        <button 
-                            onClick={toggleMute}
-                            className={`w-16 h-16 rounded-full flex items-center justify-center transition-all ${isMuted ? 'bg-rose-50 text-rose-500 border border-rose-200 shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'}`}
-                        >
-                            {isMuted ? <MicOff className="w-7 h-7" /> : <Mic className="w-7 h-7" />}
-                        </button>
-                        
-                        <button 
-                            onClick={endCall}
-                            className="w-20 h-20 rounded-full bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center shadow-md transition-all transform hover:scale-105"
-                        >
-                            <PhoneOff className="w-8 h-8" />
-                        </button>
-                    </div>
+                    {isVideo ? (
+                        // Video: small round buttons floating on the picture, no big white panel
+                        <div className={`absolute bottom-6 inset-x-0 z-30 flex items-center justify-center gap-5 transition-opacity duration-300 ${controlsVisible || callState !== 'connected' ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+                            <button
+                                onClick={() => { toggleMute(); showControls(); }}
+                                aria-label={isMuted ? 'Unmute' : 'Mute'}
+                                className={`w-12 h-12 rounded-full flex items-center justify-center backdrop-blur-sm transition-colors ${isMuted ? 'bg-white text-rose-500' : 'bg-black/40 text-white hover:bg-black/55'}`}
+                            >
+                                {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                            </button>
+                            <button
+                                onClick={endCall}
+                                aria-label="End call"
+                                className="w-14 h-14 rounded-full bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center shadow-lg transition-colors"
+                            >
+                                <PhoneOff className="w-6 h-6" />
+                            </button>
+                            {callState === 'connected' && (
+                                <button
+                                    onClick={() => { setFill(f => !f); showControls(); }}
+                                    aria-label={fill ? 'Show whole video' : 'Fill the screen'}
+                                    className="w-12 h-12 rounded-full flex items-center justify-center bg-black/40 text-white hover:bg-black/55 backdrop-blur-sm transition-colors"
+                                >
+                                    {fill ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
+                                </button>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="flex items-center justify-center gap-8 mt-8">
+                            <button 
+                                onClick={toggleMute}
+                                className={`w-16 h-16 rounded-full flex items-center justify-center transition-all ${isMuted ? 'bg-rose-50 text-rose-500 border border-rose-200 shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'}`}
+                            >
+                                {isMuted ? <MicOff className="w-7 h-7" /> : <Mic className="w-7 h-7" />}
+                            </button>
+                            
+                            <button 
+                                onClick={endCall}
+                                className="w-20 h-20 rounded-full bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center shadow-md transition-all transform hover:scale-105"
+                            >
+                                <PhoneOff className="w-8 h-8" />
+                            </button>
+                        </div>
+                    )}
                 </div>
             </motion.div>
         </AnimatePresence>
