@@ -58,7 +58,7 @@ export default function TermsOfService() {
                             <li>Subscriptions are available on a Weekly, Monthly, 3-Month, 6-Month, or Yearly basis. Yearly pricing provides the greatest cost benefit.</li>
                             <li>Subscriptions are activated immediately upon successful payment and extend your existing subscription if one is already active.</li>
                             <li>All payments are processed securely via Razorpay. Glysmork does not store your payment card details.</li>
-                            <li><strong className="text-slate-800">Refund Policy:</strong> Subscriptions are non-refundable once activated. If you experience a billing issue, contact <a href="mailto:support@glysmork.com" className="text-teal-700 font-medium hover:underline">support@glysmork.com</a> within 7 days of purchase.</li>
+                            <li><strong className="text-slate-800">Refund Policy:</strong> Subscriptions are non-refundable once activated. If you experience a billing issue, contact <a href="mailto:glysmork@gmail.com" className="text-teal-700 font-medium hover:underline">glysmork@gmail.com</a> within 7 days of purchase.</li>
                         </ul>
                     </section>
 
@@ -125,7 +125,7 @@ export default function TermsOfService() {
 
                     <section>
                         <h2 className="text-xl font-semibold text-slate-900 mb-3">13. Contact</h2>
-                        <p>For questions about these terms or billing, contact us at <a href="mailto:support@glysmork.com" className="text-teal-700 font-medium hover:underline">support@glysmork.com</a>.</p>
+                        <p>For questions about these terms or billing, contact us at <a href="mailto:glysmork@gmail.com" className="text-teal-700 font-medium hover:underline">glysmork@gmail.com</a>.</p>
                     </section>
                 </div>
 
