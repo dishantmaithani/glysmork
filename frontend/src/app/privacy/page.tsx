@@ -72,7 +72,7 @@ export default function PrivacyPolicy() {
 
                     <section>
                         <h2 className="text-xl font-semibold text-slate-900 mb-3">6. Your Rights</h2>
-                        <p>Depending on your jurisdiction (e.g., GDPR, CCPA), you may have the right to access, correct, or request the deletion of your personal data. Contact us at <span className="text-teal-700 font-medium">privacy@glysmork.com</span> to exercise these rights.</p>
+                        <p>Depending on your jurisdiction (e.g., GDPR, CCPA), you may have the right to access, correct, or request the deletion of your personal data. Contact us at <a href="mailto:support@glysmork.com" className="text-teal-700 font-medium hover:underline">support@glysmork.com</a> to exercise these rights.</p>
                     </section>
 
                     <section>
