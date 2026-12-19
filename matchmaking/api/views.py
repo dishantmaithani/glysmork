@@ -67,7 +67,13 @@ class JoinMatchmakingView(APIView):
         intent = request.data.get('intent', '').strip()
         is_offline = request.data.get('is_offline', False)
         mode_pref = request.data.get('mode', 'chat') # chat or video
-        gender_filter = request.data.get('gender_filter', 'A') # M, F, or A (Any)
+        # A = anyone, M / F = that gender, X = the opposite of my own gender
+        gender_filter = request.data.get('gender_filter', 'A')
+        if gender_filter == 'X':
+            my_g = user.profile.gender
+            gender_filter = 'F' if my_g == 'M' else 'M' if my_g == 'F' else 'A'
+        if gender_filter not in ('A', 'M', 'F'):
+            gender_filter = 'A'
         language_filter = request.data.get('language_filter', [])
 
         # Ensure they are lists (handle legacy single-string inputs if any)
@@ -204,9 +210,15 @@ class JoinMatchmakingView(APIView):
         user.profile.save(update_fields=['current_intent'])
         
         # Add or update user in Loop with their intent
+        # Gender always from the profile (fresh every request, can't be spoofed), plus
+        # this person's own filters so others can be checked against them.
         loop, created = Loop.objects.update_or_create(
             user=user,
-            defaults={'gender': request.data.get('gender', user.profile.gender)}
+            defaults={
+                'gender': user.profile.gender,
+                'gender_filter': gender_filter,
+                'language_filter': language_filter,
+            }
         )
 
         # --- PRUNE STALE ENTRIES ---
@@ -237,54 +249,42 @@ class JoinMatchmakingView(APIView):
         custom_reason = None # Simplify reason for random matches
 
         if intent.lower().startswith("random opposite gender"):
-            my_gender = loop.gender
-            # Use manual gender filter if provided
-            if gender_filter in ['M', 'F']:
-                target_gender = gender_filter
-            elif "roulette" in intent.lower() or intent.lower().startswith("random opposite gender"):
-                # Default opposite gender for Roulette if no specific filter
-                target_gender = 'F' if my_gender == 'M' else 'M' if my_gender == 'F' else None
-
-            # Extract requested mode (video or chat)
+            # --- ROULETTE ---
+            # A match needs BOTH people's choices to allow each other: my gender/language
+            # filters must accept them AND theirs must accept me. (Before, only the
+            # searcher's filter was checked, "Other"/blank gender matched everyone, and
+            # "Any" quietly meant "opposite gender".)
             if "video" in intent.lower() or mode_pref == 'video':
                 mode = 'video'
                 intent_filter = "random opposite gender video"
             else:
                 mode = 'chat'
                 intent_filter = "random opposite gender chat"
-            
-            if target_gender:
-                # Build filtered query: look for target_gender OR 'O' (wildcard)
-                query = active_loop.filter(
-                    Q(gender=target_gender) | Q(gender='O'),
-                    user__profile__current_intent__icontains=mode
-                )
 
-                # Language filter (match ANY of the selected languages), in Python:
-                # SQLite can't do JSON `contains` (it crashed the search).
-                if language_filter:
-                    from matchmaking.engine import speaks_any
-                    pool = list(query.select_related('user__profile').order_by('?')[:200])
-                    potential_match = next((l for l in pool if speaks_any(l.user.profile, language_filter)), None)
-                else:
-                    potential_match = query.order_by('?').first()
+            from matchmaking.engine import speaks_any
 
-                if potential_match:
-                    match = potential_match.user
-                    custom_reason = "Neural Link: Found in the Roulette matrix."
-                    Loop.objects.filter(user__in=[user, match]).delete()
-                    # Log to History
-                    MatchHistory.objects.get_or_create(user1=min(user, match, key=lambda u: u.id), user2=max(user, match, key=lambda u: u.id))
-            else:
-                # If they are 'Other', just match them with anyone else wanting the exact same match type
-                potential_match = active_loop.filter(
-                    user__profile__current_intent__iexact=intent_filter
-                ).order_by('?').first()
-                if potential_match:
-                    match = potential_match.user
-                    custom_reason = "Neural Link: Found in the Roulette matrix."
-                    Loop.objects.filter(user__in=[user, match]).delete()
-                    
+            def accepts(flt, gender):
+                return flt not in ('M', 'F') or gender == flt
+
+            me = user.profile
+            pool = list(
+                active_loop.filter(user__profile__current_intent__iexact=intent_filter)
+                .select_related('user__profile').order_by('?')[:200]
+            )
+            potential_match = next((
+                l for l in pool
+                if accepts(gender_filter, l.user.profile.gender)
+                and accepts(l.gender_filter, me.gender)
+                and speaks_any(l.user.profile, language_filter)
+                and speaks_any(me, l.language_filter or [])
+            ), None)
+
+            if potential_match:
+                match = potential_match.user
+                custom_reason = "Neural Link: Found in the Roulette matrix."
+                Loop.objects.filter(user__in=[user, match]).delete()
+                MatchHistory.objects.get_or_create(user1=min(user, match, key=lambda u: u.id), user2=max(user, match, key=lambda u: u.id))
+
         else:
             # --- DISCOVERY ---
             # Smart Search: your typed query (AI-parsed). Persona Match: people whose

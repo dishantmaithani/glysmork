@@ -54,3 +54,69 @@ class OnlineNowSearchTests(TestCase):
         type(self.online.profile).objects.filter(user=self.online).update(
             last_seen=timezone.now() - timedelta(hours=1))
         self.assertEqual(self._search(is_offline=False), 'NO_ONLINE_CANDIDATES')
+
+
+class RouletteMutualFilterTests(TestCase):
+    """Roulette pairs two people only when BOTH people's gender/language choices allow it."""
+
+    def setUp(self):
+        cache.clear()
+        from rest_framework.test import APIClient
+        self.APIClient = APIClient
+
+    def _person(self, name, gender, languages=()):
+        u = User.objects.create_user(username=name, password='pw-123456')
+        p = u.profile
+        p.gender = gender
+        p.languages = list(languages)
+        p.save()
+        return u
+
+    def _join(self, user, gender_filter='A', languages=()):
+        c = self.APIClient()
+        c.force_authenticate(user)
+        return c.post('/api/matchmaking/join/', {
+            'intent': 'Random Opposite Gender chat', 'mode': 'chat',
+            'gender_filter': gender_filter, 'language_filter': list(languages),
+        }, format='json').json()
+
+    def _matched(self, res):
+        return bool(res.get('match_found') or res.get('room_name'))
+
+    def test_one_sided_choice_does_not_match(self):
+        # Asha wants men; Riya (a woman) wants women. Riya's filter allows Asha,
+        # but Asha's does not allow Riya -> no match.
+        asha = self._person('asha', 'F')
+        riya = self._person('riya', 'F')
+        self._join(asha, 'M')
+        self.assertFalse(self._matched(self._join(riya, 'F')))
+
+    def test_both_choices_fit_matches(self):
+        ravi = self._person('ravi', 'M')
+        asha = self._person('asha', 'F')
+        self._join(asha, 'M')
+        self.assertTrue(self._matched(self._join(ravi, 'F')))
+
+    def test_any_means_anyone(self):
+        a = self._person('arun', 'M')
+        b = self._person('bala', 'M')
+        self._join(a, 'A')
+        self.assertTrue(self._matched(self._join(b, 'A')))
+
+    def test_opposite_option_resolves_from_own_gender(self):
+        a = self._person('arun', 'M')
+        b = self._person('bala', 'M')
+        self._join(a, 'X')                      # arun wants women only
+        self.assertFalse(self._matched(self._join(b, 'A')))
+
+    def test_blank_gender_is_not_a_wildcard(self):
+        other = self._person('other', 'O')
+        ravi = self._person('ravi', 'M')
+        self._join(other, 'A')
+        self.assertFalse(self._matched(self._join(ravi, 'F')))
+
+    def test_language_must_fit_both_ways(self):
+        a = self._person('arun', 'M', ['hi'])
+        b = self._person('bala', 'M', ['en'])
+        self._join(a, 'A', ['hi'])              # arun only wants Hindi speakers
+        self.assertFalse(self._matched(self._join(b, 'A')))

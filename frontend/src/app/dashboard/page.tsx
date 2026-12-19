@@ -696,7 +696,7 @@ export default function Dashboard() {
                                 <div>
                                     <div className="text-xs font-medium text-slate-500 mb-2">Gender</div>
                                     <div className="flex flex-wrap gap-1.5">
-                                        {[{ id: 'A', label: 'Anyone' }, { id: 'M', label: 'Male' }, { id: 'F', label: 'Female' }].map(g => (
+                                        {[{ id: 'A', label: 'Anyone' }, { id: 'X', label: 'Opposite gender' }, { id: 'M', label: 'Male' }, { id: 'F', label: 'Female' }].map(g => (
                                             <button
                                                 key={g.id}
                                                 onClick={() => setGenderFilter(g.id)}
@@ -708,7 +708,7 @@ export default function Dashboard() {
                                     </div>
                                 </div>
                                 <div className="flex items-center justify-between gap-3">
-                                    <p className="text-[11px] text-slate-500">Filters use what people set on their profile, so people who left it blank won&apos;t show up.</p>
+                                    <p className="text-[11px] text-slate-500">Filters use what people set on their profile, so people who left it blank won&apos;t show up. In Roulette you&apos;re only paired when both people&apos;s filters fit each other.</p>
                                     <button onClick={() => { setLanguageFilter([]); setGenderFilter('A'); }} className="text-xs font-medium text-slate-500 hover:text-slate-900 shrink-0">Clear</button>
                                 </div>
                             </div>

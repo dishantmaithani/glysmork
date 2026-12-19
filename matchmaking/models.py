@@ -6,6 +6,9 @@ class Loop(models.Model):
     user = models.OneToOneField(User, on_delete = models.CASCADE)
     gender = models.CharField(max_length = 1)
     last_seen = models.DateTimeField(auto_now = True)
+    # What THIS waiting person asked for, so Roulette can check both sides' choices
+    gender_filter = models.CharField(max_length=1, default='A')  # A(ny), M, F (X is resolved before saving)
+    language_filter = models.JSONField(default=list, blank=True)
 
     def __str__(self):
         return f'{self.user.username} ({self.gender}) - Waiting'
