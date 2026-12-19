@@ -7,15 +7,22 @@ the frontend, the daily reset only happened when the user *searched* (so the das
 showed yesterday's usage as today's), and "Persona Match" searches were counted in a
 counter the dashboard never displayed.
 """
+from zoneinfo import ZoneInfo
+
 from django.utils import timezone
 
 # None = unlimited
-# Temporary (Nov 2026): 50 Smart Searches/day for everyone and unlimited Roulette.
-# Previous values: free ai=4, roulette=20; premium ai=40.
+# Dec 2026: free users get 50 Roulette matches a day (paid plans stay unlimited, as sold).
+# Nov 2026: 50 Smart Searches/day for everyone.
+# Previous values: free ai=4, roulette=20 (then unlimited); premium ai=40.
 LIMITS = {
-    'free':    {'ai': 50, 'standard': 4,   'roulette': None},
+    'free':    {'ai': 50, 'standard': 4,   'roulette': 50},
     'premium': {'ai': 50, 'standard': 100, 'roulette': None},
 }
+
+# Daily counters refresh at midnight India time (most users are in India), not UTC midnight
+# (which is 5:30 AM IST).
+QUOTA_TZ = ZoneInfo('Asia/Kolkata')
 
 FIELDS = {
     'ai': 'daily_ai_llm_searches',          # Smart Search (uses your onboarding data + AI)
@@ -25,7 +32,7 @@ FIELDS = {
 
 
 def today():
-    return timezone.localtime(timezone.now()).date()
+    return timezone.localtime(timezone.now(), QUOTA_TZ).date()
 
 
 def limits_for(profile):
@@ -39,7 +46,7 @@ def reset_if_new_day(profile, save=True):
     # The model default is timezone.now (a datetime) — on a freshly created profile the
     # in-memory value is a datetime, not a date. Normalise before comparing.
     if hasattr(last, 'date') and callable(getattr(last, 'date')):
-        last = timezone.localtime(last).date() if timezone.is_aware(last) else last.date()
+        last = timezone.localtime(last, QUOTA_TZ).date() if timezone.is_aware(last) else last.date()
     if last and last >= t:
         return False
     for f in FIELDS.values():
@@ -86,7 +93,7 @@ def summary(profile):
             'limit': limit,  # null = unlimited
             'remaining': None if limit is None else max(0, limit - used),
         }
-    # counters reset at midnight in the server's TIME_ZONE (UTC)
-    nxt = timezone.localtime(timezone.now()).replace(hour=0, minute=0, second=0, microsecond=0) + timezone.timedelta(days=1)
+    # counters reset at midnight India time (QUOTA_TZ)
+    nxt = timezone.localtime(timezone.now(), QUOTA_TZ).replace(hour=0, minute=0, second=0, microsecond=0) + timezone.timedelta(days=1)
     out['resets_at'] = nxt.isoformat()
     return out

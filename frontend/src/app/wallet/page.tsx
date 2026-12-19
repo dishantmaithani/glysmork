@@ -137,7 +137,7 @@ export default function WalletPage() {
                         Meet more of the <span className="marker-peach text-teal-900">right people</span>
                     </h1>
                     <p className="text-slate-600 max-w-xl mx-auto mt-4 text-base sm:text-lg leading-relaxed">
-                        Everyone gets 50 Smart Searches a day and unlimited Roulette matches. A plan raises your Profile matches from 4 to 100 a day.
+                        Everyone gets 50 Smart Searches and 50 Roulette matches a day, refreshed every midnight. A plan gives unlimited Roulette and raises your Profile matches from 4 to 100 a day.
                     </p>
                 </div>
 

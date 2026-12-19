@@ -27,7 +27,7 @@ function getQuota(profile: any): Quota | null {
         is_premium: prem,
         ai: mk(profile.daily_ai_llm_searches || 0, prem ? 40 : 4),
         standard: mk(profile.daily_standard_searches || 0, prem ? 100 : 4),
-        roulette: mk(profile.daily_roulette_searches || 0, prem ? null : 20),
+        roulette: mk(profile.daily_roulette_searches || 0, prem ? null : 50),
     };
 }
 

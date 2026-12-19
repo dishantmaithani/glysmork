@@ -40,6 +40,7 @@ export default function VideoMatchPage() {
     const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const localCameraRef = useRef<MediaStream | null>(null);
     const [needsTap, setNeedsTap] = useState(false);
+    const [limitReached, setLimitReached] = useState(false);
     const playRemote = () => {
         remoteVideoRef.current?.play().then(() => setNeedsTap(false)).catch(() => setNeedsTap(true));
     };
@@ -165,6 +166,10 @@ export default function VideoMatchPage() {
         const intentText = 'Random Opposite Gender video';
         const username = getUsername();
 
+        // Only the FIRST request of a search counts as a Roulette match. The repeat checks
+        // every 3 s are polls; before, each one was counted, so waiting ~2.5 minutes for a
+        // partner used up the whole daily limit.
+        let isFirst = true;
         const tryMatch = async () => {
             try {
                 const response = await fetchApi('/matchmaking/join/', {
@@ -174,8 +179,16 @@ export default function VideoMatchPage() {
                         username,
                         mode: 'video',
                         gender_filter: genderFilter,
+                        is_polling: !isFirst,
                     }),
                 });
+                isFirst = false;
+
+                if (response.status === 'quota_exceeded') {
+                    if (pollRef.current) clearInterval(pollRef.current);
+                    setLimitReached(true);
+                    return;
+                }
 
                 if (response.match_found || response.room_name || response.status === 'match_found') {
                     if (pollRef.current) clearInterval(pollRef.current);
@@ -249,6 +262,21 @@ export default function VideoMatchPage() {
                 playsInline
                 className={`absolute inset-0 w-full h-full object-contain bg-black transition-opacity duration-1000 ${phase === 'connected' ? 'opacity-100' : 'opacity-0'}`}
             />
+
+            {limitReached && (
+                <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/80 px-6">
+                    <div className="bg-white rounded-3xl p-6 max-w-sm text-center">
+                        <h2 className="text-lg font-bold text-slate-900 mb-2">Daily Roulette limit reached</h2>
+                        <p className="text-sm text-slate-600 mb-5">
+                            You&apos;ve used today&apos;s 50 Roulette matches. They refresh at midnight, or get unlimited matches with a plan.
+                        </p>
+                        <div className="flex gap-3 justify-center">
+                            <button onClick={() => { window.location.href = '/dashboard'; }} className="px-5 py-2.5 rounded-full bg-slate-100 text-slate-800 text-sm font-semibold">Back</button>
+                            <button onClick={() => { window.location.href = '/wallet'; }} className="px-5 py-2.5 rounded-full bg-teal-600 text-white text-sm font-semibold">See plans</button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Media status / autoplay fallback */}
             {phase === 'connected' && (mediaState === 'connecting' || mediaState === 'reconnecting') && (

@@ -40,11 +40,11 @@ export default function TermsOfService() {
 
                     <section>
                         <h2 className="text-xl font-semibold text-slate-900 mb-3">4. Free Usage Limits &amp; Quotas</h2>
-                        <p className="mb-3">Free accounts are subject to the following daily usage limits, which reset at midnight UTC:</p>
+                        <p className="mb-3">Free accounts are subject to the following daily usage limits, which reset at midnight India time (IST):</p>
                         <ul className="list-disc ml-6 space-y-2">
                             <li><strong className="text-slate-800">Smart Search (AI/Intent-based Search):</strong> Up to 50 searches per day. This limit applies to all searches that involve calling an external AI/LLM service, including onboarding-profile-aware searches and AI chat analysis.</li>
                             <li><strong className="text-slate-800">Profile Match:</strong> Up to 4 matches per day based on your profile.</li>
-                            <li><strong className="text-slate-800">Roulette Matching:</strong> Unlimited.</li>
+                            <li><strong className="text-slate-800">Roulette Matching:</strong> Up to 50 matches per day.</li>
                             <li>Once a limit is reached, the feature will be unavailable until the daily quota resets, unless you upgrade to a subscription plan.</li>
                             <li>We may change these limits from time to time. The limits currently in effect are always shown on your dashboard.</li>
                         </ul>
