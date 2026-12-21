@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Send, Phone, PhoneOff, Video, VideoOff, CheckCheck, Trash2, UserPlus, Check, MoreHorizontal, MoreVertical, ShieldAlert, Download } from 'lucide-react';
+import { ArrowLeft, Send, Phone, PhoneOff, Video, VideoOff, CheckCheck, Trash2, UserPlus, Check, MoreHorizontal, MoreVertical, ShieldAlert, Download, Flag, Ban, X } from 'lucide-react';
 import Link from 'next/link';
 import Avatar from '@/components/Avatar';
 import { useCall } from '@/components/CallProvider';
@@ -47,6 +47,12 @@ export default function DMPage() {
     const [isFriendOnline, setIsFriendOnline] = useState(false);
     const [contextMenu, setContextMenu] = useState<{ id: number; x: number; y: number } | null>(null);
     const [showMore, setShowMore] = useState(false);
+    // Report / Block panel (IT Rules 2021: users must be able to complain about other users)
+    const [safetyPanel, setSafetyPanel] = useState<null | 'report' | 'block'>(null);
+    const [reportReason, setReportReason] = useState('Harassment or bullying');
+    const [reportDetails, setReportDetails] = useState('');
+    const [safetyBusy, setSafetyBusy] = useState(false);
+    const [safetyNotice, setSafetyNotice] = useState('');
     const messageBoxRef = useRef<HTMLTextAreaElement>(null);
 
     const bottomRef = useRef<HTMLDivElement>(null);
@@ -403,6 +409,37 @@ export default function DMPage() {
         }
     };
 
+    const peerUsername = friend.replace('session_', '');
+
+    const submitReport = async () => {
+        setSafetyBusy(true);
+        try {
+            const reason = reportDetails.trim() ? `${reportReason}: ${reportDetails.trim()}` : reportReason;
+            await fetchApi(`/users/profile/${encodeURIComponent(peerUsername)}/report/`, {
+                method: 'POST',
+                body: JSON.stringify({ reason }),
+            });
+            setSafetyPanel(null);
+            setReportDetails('');
+            setSafetyNotice('Thanks. Our team will review this chat. You can also block this person.');
+        } catch {
+            setSafetyNotice('Could not send the report. Please try again.');
+        } finally {
+            setSafetyBusy(false);
+        }
+    };
+
+    const confirmBlock = async () => {
+        setSafetyBusy(true);
+        try {
+            await fetchApi(`/users/profile/${encodeURIComponent(peerUsername)}/block/`, { method: 'POST', body: JSON.stringify({}) });
+            router.push('/messages');
+        } catch {
+            setSafetyNotice('Could not block. Please try again.');
+            setSafetyBusy(false);
+        }
+    };
+
     return (
         <div className="flex flex-col h-screen bg-cream text-slate-900 font-sans selection:bg-teal-600/20" onClick={() => { setContextMenu(null); setShowMore(false); }}>
             {/* ── Header ── */}
@@ -463,7 +500,7 @@ export default function DMPage() {
                     >
                         <Download className="w-5 h-5" />
                     </button>
-                    <div className="relative sm:hidden">
+                    <div className="relative">
                         <button
                             onClick={(e) => { e.stopPropagation(); setShowMore(v => !v); }}
                             aria-label="More actions"
@@ -474,17 +511,59 @@ export default function DMPage() {
                         </button>
                         {showMore && (
                             <div className="absolute right-0 top-full mt-1 w-52 bg-white border border-sand-200 rounded-xl shadow-lg py-1 z-30">
-                                <button onClick={runSafetyCheck} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-slate-700 hover:bg-sand-100 text-left">
+                                <button onClick={runSafetyCheck} className="sm:hidden w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-slate-700 hover:bg-sand-100 text-left">
                                     <ShieldAlert className="w-4 h-4 text-rose-500" /> Safety check
                                 </button>
-                                <button onClick={handleDownloadTranscript} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-slate-700 hover:bg-sand-100 text-left">
+                                <button onClick={handleDownloadTranscript} className="sm:hidden w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-slate-700 hover:bg-sand-100 text-left">
                                     <Download className="w-4 h-4" /> Download this chat
+                                </button>
+                                <button onClick={() => { setSafetyNotice(''); setSafetyPanel('report'); setShowMore(false); }} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-slate-700 hover:bg-sand-100 text-left">
+                                    <Flag className="w-4 h-4 text-amber-600" /> Report {peerUsername}
+                                </button>
+                                <button onClick={() => { setSafetyNotice(''); setSafetyPanel('block'); setShowMore(false); }} className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-rose-600 hover:bg-rose-50 text-left">
+                                    <Ban className="w-4 h-4" /> Block {peerUsername}
                                 </button>
                             </div>
                         )}
                     </div>
                 </div>
             </div>
+
+            {/* ── Report / Block panel ── */}
+            {(safetyPanel || safetyNotice) && (
+                <div className="px-4 py-3 bg-white border-b border-sand-200 text-sm" onClick={(e) => e.stopPropagation()}>
+                    {safetyPanel === 'report' && (
+                        <div className="space-y-2 max-w-md">
+                            <div className="flex items-center justify-between">
+                                <p className="font-semibold text-slate-900">Report {peerUsername}</p>
+                                <button onClick={() => setSafetyPanel(null)} aria-label="Close" className="p-1 rounded-full hover:bg-sand-100"><X className="w-4 h-4" /></button>
+                            </div>
+                            <p className="text-xs text-slate-600">Our moderators will read this chat to check what happened. {peerUsername} won&apos;t be told who reported them.</p>
+                            <select value={reportReason} onChange={(e) => setReportReason(e.target.value)} className="w-full border border-sand-200 rounded-lg px-3 py-2 bg-white">
+                                {['Harassment or bullying', 'Sexual content or nudity', 'Scam or asking for money', 'Fake profile or impersonation', 'Seems under 18', 'Hate speech', 'Threats or violence', 'Spam or advertising', 'Something else'].map(r => <option key={r}>{r}</option>)}
+                            </select>
+                            <textarea value={reportDetails} onChange={(e) => setReportDetails(e.target.value)} maxLength={500} rows={2} placeholder="Anything else we should know? (optional)" className="w-full border border-sand-200 rounded-lg px-3 py-2" />
+                            <button onClick={submitReport} disabled={safetyBusy} className="px-4 py-2 rounded-full bg-slate-900 text-white font-semibold disabled:opacity-60">{safetyBusy ? 'Sending…' : 'Send report'}</button>
+                        </div>
+                    )}
+                    {safetyPanel === 'block' && (
+                        <div className="space-y-2 max-w-md">
+                            <p className="font-semibold text-slate-900">Block {peerUsername}?</p>
+                            <p className="text-xs text-slate-600">They won&apos;t be able to message or call you, and this chat will close for both of you. They won&apos;t be told.</p>
+                            <div className="flex gap-2">
+                                <button onClick={confirmBlock} disabled={safetyBusy} className="px-4 py-2 rounded-full bg-rose-600 text-white font-semibold disabled:opacity-60">{safetyBusy ? 'Blocking…' : 'Block'}</button>
+                                <button onClick={() => setSafetyPanel(null)} className="px-4 py-2 rounded-full border border-sand-200">Cancel</button>
+                            </div>
+                        </div>
+                    )}
+                    {!safetyPanel && safetyNotice && (
+                        <div className="flex items-start justify-between gap-2">
+                            <p className="text-slate-700">{safetyNotice}</p>
+                            <button onClick={() => setSafetyNotice('')} aria-label="Dismiss" className="p-1 rounded-full hover:bg-sand-100"><X className="w-4 h-4" /></button>
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* ── Messages ── */}
             <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">

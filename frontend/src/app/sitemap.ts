@@ -12,5 +12,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/pricing`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: `${BASE}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
     { url: `${BASE}/terms`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${BASE}/refund`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${BASE}/community-guidelines`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${BASE}/grievance`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
+    { url: `${BASE}/contact`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
   ];
 }

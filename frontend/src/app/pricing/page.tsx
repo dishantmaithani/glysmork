@@ -161,7 +161,7 @@ export default function PricingPage() {
                         Meet more of the <span className="marker-peach text-teal-900">right people</span>
                     </h1>
                     <p className="max-w-xl mx-auto text-slate-600 text-lg leading-relaxed mt-4">
-                        Everyone gets 50 Smart Searches a day and unlimited Roulette matches. A plan raises your Profile matches from 4 to 100 a day.
+                        Everyone gets 50 Smart Searches and 50 Roulette matches a day, refreshed every midnight. A plan gives unlimited Roulette and raises your Profile matches from 4 to 100 a day.
                     </p>
                 </div>
 
@@ -242,6 +242,9 @@ export default function PricingPage() {
                     <div className="flex items-center gap-2">
                         <Zap className="w-4 h-4 text-teal-700" />
                         Starts right after payment
+                    </div>
+                    <div className="flex items-center gap-2">
+                        No auto-renewal · <a href="/refund" className="underline hover:text-slate-900">Refund policy</a>
                     </div>
                 </div>
             </main>

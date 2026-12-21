@@ -1,142 +1,107 @@
-"use client";
-
-import Logo from '@/components/Logo';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import LegalPage, { Section, List, B, Mail } from '@/components/LegalPage';
+import { LEGAL } from '@/lib/legal';
+
+export const metadata: Metadata = { title: 'Terms of Service — Glysmork' };
+
+const a = 'text-teal-700 font-medium hover:underline';
 
 export default function TermsOfService() {
     return (
-        <div className="min-h-screen bg-white text-slate-700">
-            <div className="max-w-3xl mx-auto px-6 py-12">
-                <div className="flex items-center gap-4 mb-12">
-                    <Link href="/" className="p-2 rounded-full hover:bg-slate-100 transition-colors">
-                        <ArrowLeft className="w-5 h-5 text-slate-500" />
-                    </Link>
-                    <Logo size="md" />
-                </div>
+        <LegalPage
+            title="Terms of Service"
+            intro={<p>These Terms are an agreement between you and {LEGAL.operatorName}, {LEGAL.address} (&quot;Glysmork&quot;, &quot;we&quot;, &quot;us&quot;). They apply to the website {LEGAL.siteUrl} and any Glysmork app. Please read them with our <Link href="/privacy" className={a}>Privacy Policy</Link>, <Link href="/community-guidelines" className={a}>Community Guidelines</Link> and <Link href="/refund" className={a}>Refund &amp; Cancellation Policy</Link>, which form part of these Terms.</p>}
+        >
+            <Section title="1. Accepting these Terms">
+                <p>By creating an account or using Glysmork you agree to these Terms. If you do not agree, please do not use Glysmork.</p>
+            </Section>
 
-                <h1 className="text-4xl font-bold text-slate-900 mb-2">Terms of Service</h1>
-                <p className="text-sm text-slate-400 mb-10 font-sans text-[13px] font-medium">Last updated: November 15, 2026</p>
+            <Section title="2. What Glysmork is">
+                <p>Glysmork helps you find and talk to people for conversation, friendship, shared interests, advice and networking. You describe who you want to meet, and our AI suggests members to chat or call with. Glysmork is an intermediary under the Information Technology Act, 2000: members create the conversations, and we do not check what members say in advance.</p>
+                <p>Glysmork is <B>not</B> a dating or matrimonial service, and it is <B>not</B> a medical, mental health, legal or financial service. Advice from other members or from our AI is not professional advice. If you are in crisis, please call a helpline listed on our <Link href="/community-guidelines" className={a}>Safety page</Link> or emergency services on 112.</p>
+            </Section>
 
-                <div className="space-y-8 leading-relaxed text-sm text-slate-600">
-                    <section>
-                        <h2 className="text-xl font-semibold text-slate-900 mb-3">1. Acceptance of Terms</h2>
-                        <p>By creating an account on Glysmork, you agree to these Terms of Service and our <Link href="/privacy" className="text-teal-700 hover:text-teal-700 underline">Privacy Policy</Link>. If you do not agree, do not use the platform.</p>
-                    </section>
+            <Section title="3. Who can use Glysmork">
+                <List>
+                    <li>You must be <B>at least 18 years old</B>. By signing up you confirm that you are.</li>
+                    <li>You must give true details about yourself, including your age, and keep one personal account only.</li>
+                    <li>You are responsible for keeping your login safe and for everything done through your account.</li>
+                    <li>You may not use Glysmork if we have banned you before, or if Indian law forbids you from using it.</li>
+                </List>
+            </Section>
 
-                    <section>
-                        <h2 className="text-xl font-semibold text-slate-900 mb-3">2. Description of Service</h2>
-                        <p>Glysmork is a universal connection engine that uses artificial intelligence to analyze user profiles and match people based on intent queries. The platform enables users to find and connect with specific types of people for any purpose — conversations, mentorship, dating, networking, expertise-seeking, emotional support, or any other form of human connection. Certain features require a paid subscription.</p>
-                    </section>
+            <Section title="4. Your conduct">
+                <p>You agree to follow our <Link href="/community-guidelines" className={a}>Community Guidelines</Link>. In particular, under Rule 3(1)(b) of the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021, you must not share, send, display or upload anything that:</p>
+                <List>
+                    <li>belongs to someone else and you have no right to;</li>
+                    <li>is obscene, pornographic, paedophilic, invades someone&apos;s privacy (including bodily privacy), insults or harasses on the basis of gender, is racially or ethnically objectionable, encourages money laundering or gambling, or promotes enmity between groups on the basis of religion or caste with the intent to incite violence;</li>
+                    <li>is harmful to children;</li>
+                    <li>infringes a patent, trademark, copyright or other proprietary right;</li>
+                    <li>misleads people about where a message came from, or knowingly spreads false information;</li>
+                    <li>impersonates another person;</li>
+                    <li>threatens the unity, integrity, defence, security or sovereignty of India, its friendly relations with other countries, or public order, incites a crime, or insults another nation;</li>
+                    <li>contains a virus or any code designed to damage or interfere with a computer system;</li>
+                    <li>is an online game that is not permitted under Indian law, or advertises one; or</li>
+                    <li>breaks any law in force.</li>
+                </List>
+                <p>You also must not: sell or advertise without our permission; spam people; collect other members&apos; data; get around daily limits (for example with extra accounts); interfere with or attack the service; or record or share someone else&apos;s chat or call without their consent.</p>
+            </Section>
 
-                    <section>
-                        <h2 className="text-xl font-semibold text-slate-900 mb-3">3. Account Requirements</h2>
-                        <ul className="list-disc ml-6 space-y-2">
-                            <li>You must be at least 18 years old to use Glysmork.</li>
-                            <li>You must provide accurate information during the onboarding quiz. Deliberately providing false or misleading answers may result in account restrictions.</li>
-                            <li>You are responsible for maintaining the security of your account credentials.</li>
-                        </ul>
-                    </section>
+            <Section title="5. Safety, reporting and moderation">
+                <List>
+                    <li>We do not run background checks on members. Be careful about what you share, and see our <Link href="/community-guidelines" className={a}>Safety tips</Link>.</li>
+                    <li>You can <B>report</B> or <B>block</B> any member from the chat menu. Blocking stops that person from messaging or calling you.</li>
+                    <li>We review reports. When a chat is reported, our moderators can read that chat to investigate, including messages that were &quot;deleted for everyone&quot;.</li>
+                    <li>We may remove content, limit features, or suspend or close accounts that break these Terms or the law. Where reasonable, we tell you why and you can ask our Grievance Officer to review the decision.</li>
+                    <li>We remove unlawful content when a court or the government lawfully orders us to, within the time the law sets.</li>
+                </List>
+            </Section>
 
-                    <section>
-                        <h2 className="text-xl font-semibold text-slate-900 mb-3">4. Free Usage Limits &amp; Quotas</h2>
-                        <p className="mb-3">Free accounts are subject to the following daily usage limits, which reset at midnight India time (IST):</p>
-                        <ul className="list-disc ml-6 space-y-2">
-                            <li><strong className="text-slate-800">Smart Search (AI/Intent-based Search):</strong> Up to 50 searches per day. This limit applies to all searches that involve calling an external AI/LLM service, including onboarding-profile-aware searches and AI chat analysis.</li>
-                            <li><strong className="text-slate-800">Profile Match:</strong> Up to 4 matches per day based on your profile.</li>
-                            <li><strong className="text-slate-800">Roulette Matching:</strong> Up to 50 matches per day.</li>
-                            <li>Once a limit is reached, the feature will be unavailable until the daily quota resets, unless you upgrade to a subscription plan.</li>
-                            <li>We may change these limits from time to time. The limits currently in effect are always shown on your dashboard.</li>
-                        </ul>
-                    </section>
+            <Section title="6. Free use and daily limits">
+                <p>Free accounts have daily limits that reset at midnight India time (IST). The current limits are shown on your dashboard and pricing page. At present they are 50 Smart Searches, 4 Profile Matches and 50 Roulette matches a day. We may change limits; we will show the new limits before they apply.</p>
+            </Section>
 
-                    <section>
-                        <h2 className="text-xl font-semibold text-slate-900 mb-3">5. Subscription Plans &amp; Billing</h2>
-                        <p className="mb-3">Glysmork offers the following paid subscription tiers, providing extended daily limits:</p>
-                        <ul className="list-disc ml-6 space-y-2">
-                            <li><strong className="text-slate-800">Subscribed tier limits:</strong> Up to 50 Smart Searches (LLM-based) per day; up to 100 Profile Matches per day; unlimited Roulette matches.</li>
-                            <li>Subscriptions are available on a Weekly, Monthly, 3-Month, 6-Month, or Yearly basis. Yearly pricing provides the greatest cost benefit.</li>
-                            <li>Subscriptions are activated immediately upon successful payment and extend your existing subscription if one is already active.</li>
-                            <li>All payments are processed securely via Razorpay. Glysmork does not store your payment card details.</li>
-                            <li><strong className="text-slate-800">Refund Policy:</strong> Subscriptions are non-refundable once activated. If you experience a billing issue, contact <a href="mailto:glysmork@gmail.com" className="text-teal-700 font-medium hover:underline">glysmork@gmail.com</a> within 7 days of purchase.</li>
-                        </ul>
-                    </section>
+            <Section title="7. Paid plans">
+                <List>
+                    <li>Paid plans give higher limits (currently 100 Profile Matches a day and unlimited Roulette). The price, length and benefits are shown before you pay, inclusive of applicable taxes.</li>
+                    <li>Payments are processed by Razorpay. A plan starts as soon as payment succeeds and, if you already have a plan, is added to the end of it.</li>
+                    <li><B>Plans do not renew automatically.</B> You are charged only when you choose to buy a plan.</li>
+                    <li>Refunds and cancellations are covered by our <Link href="/refund" className={a}>Refund &amp; Cancellation Policy</Link>.</li>
+                </List>
+            </Section>
 
-                    <section>
-                        <h2 className="text-xl font-semibold text-slate-900 mb-3">6. AI Data Processing &amp; Profile Analysis</h2>
-                        <p className="mb-3">By using Glysmork, you acknowledge and consent to the following AI-related data practices:</p>
-                        <ul className="list-disc ml-6 space-y-2">
-                            <li>Your onboarding responses are summarized and embedded into a vector representation using third-party LLM APIs (e.g., Google Gemini). This data is stored on our servers to enable matchmaking.</li>
-                            <li>Your intent queries during searching may be sent to LLM APIs to compute semantic matches. We minimize such calls to control costs — this is also why daily AI search limits exist.</li>
-                            <li>The onboarding quiz can only be re-taken twice per week to ensure genuine responses.</li>
-                        </ul>
-                    </section>
+            <Section title="8. AI features">
+                <p>Your quiz answers and searches are processed by AI services (see our <Link href="/privacy" className={a}>Privacy Policy</Link>). AI suggestions and profile summaries can be wrong or incomplete. To keep answers genuine, the onboarding quiz can be retaken at most twice a week.</p>
+            </Section>
 
-                    <section>
-                        <h2 className="text-xl font-semibold text-slate-900 mb-3">7. Conversation Monitoring</h2>
-                        <p>By using Glysmork, you consent to the following:</p>
-                        <ul className="list-disc ml-6 mt-3 space-y-2">
-                            <li>Messages deleted &quot;for everyone&quot; are hidden from view but may be retained for moderation if the conversation is reported.</li>
-                            <li>Reported conversations are stored and accessible to our moderation team.</li>
-                        </ul>
-                    </section>
+            <Section title="9. Your content">
+                <p>You own what you post. You give us a non-exclusive, royalty-free licence to store, display and transmit it only as needed to run Glysmork. This licence ends when you delete the content or your account, except for copies we must keep as explained in the Privacy Policy.</p>
+            </Section>
 
-                    <section>
-                        <h2 className="text-xl font-semibold text-slate-900 mb-3">8. Prohibited Conduct</h2>
-                        <ul className="list-disc ml-6 space-y-2">
-                            <li>Harassment, hate speech, threats, or abusive behavior towards other users.</li>
-                            <li>Impersonation or creating misleading profiles.</li>
-                            <li>Spamming, solicitation, or commercial use without authorization.</li>
-                            <li>Exploiting the matching system by manipulating your profile data.</li>
-                            <li>Attempting to circumvent daily usage limits through technical means (e.g., using multiple accounts).</li>
-                            <li>Any illegal activity conducted through the platform.</li>
-                        </ul>
-                    </section>
+            <Section title="10. Closing your account">
+                <p>You can delete your account at any time from <Link href="/profile" className={a}>Profile → Delete my account</Link>. We may suspend or close your account if you break these Terms or the law, or if we have to for legal reasons.</p>
+            </Section>
 
-                    <section>
-                        <h2 className="text-xl font-semibold text-slate-900 mb-3">9. Reporting &amp; Moderation</h2>
-                        <ul className="list-disc ml-6 space-y-2">
-                            <li>Users can report other users for violations. All reports are reviewed by our moderation team.</li>
-                            <li>Reported accounts are flagged and stored for review, including their message history.</li>
-                            <li>Glysmork reserves the right to ban accounts or restrict features at our discretion.</li>
-                        </ul>
-                    </section>
+            <Section title="11. Service availability">
+                <p>We work to keep Glysmork running but cannot promise it will always be available or free of errors. We may need to pause it for maintenance. If a paid plan cannot be used for a long period because of a fault on our side, contact us and we will extend it fairly.</p>
+            </Section>
 
-                    <section>
-                        <h2 className="text-xl font-semibold text-slate-900 mb-3">10. Limitation of Liability</h2>
-                        <p className="mb-3">Glysmork provides connections based on AI analysis. We do not guarantee the suitability, safety, or behavior of any matched user. Interactions with other users are entirely at your own risk. Glysmork is not responsible for any consequences arising from connections made through the platform.</p>
-                        <p>To the maximum extent permitted by law, Glysmork shall not be liable for any indirect, incidental, special, consequential, or punitive damages, including loss of profits, data, or goodwill, arising from your use of the service, unauthorized access to your account, or temporary/permanent server downtime.</p>
-                    </section>
+            <Section title="12. Limitation of liability">
+                <p>Glysmork connects people; members are responsible for what they say and do, online and offline. To the extent the law allows, we are not liable for indirect or consequential losses, or for the conduct of other members. Our total liability to you for any claim is limited to the amount you paid us in the 12 months before the claim. Nothing in these Terms limits liability that cannot be limited by law, including your rights under the Consumer Protection Act, 2019, or liability for our own negligence or failure to protect your data as the law requires.</p>
+            </Section>
 
-                    <section>
-                        <h2 className="text-xl font-semibold text-slate-900 mb-3">11. Service Availability &amp; Uptime</h2>
-                        <ul className="list-disc ml-6 space-y-2">
-                            <li>The service is provided on an &quot;as is&quot; and &quot;as available&quot; basis. We do not guarantee 100% uptime.</li>
-                            <li>Glysmork may occasionally experience disruptions, maintenance periods, or server crashes.</li>
-                            <li>We are not liable for any lost opportunities, connections, or revenue resulting from service unavailability.</li>
-                            <li>Temporary downtime does not entitle users to refunds or extensions on their paid subscriptions or daily quotas.</li>
-                        </ul>
-                    </section>
+            <Section title="13. Changes to these Terms">
+                <p>If we make an important change, we will tell you by email or in the app at least 7 days before it takes effect. If you do not agree, you can delete your account before then.</p>
+            </Section>
 
-                    <section>
-                        <h2 className="text-xl font-semibold text-slate-900 mb-3">12. Changes to Terms</h2>
-                        <p>We may update these Terms of Service at any time. Continued use of Glysmork after changes are posted constitutes acceptance of the updated terms.</p>
-                    </section>
+            <Section title="14. Law and disputes">
+                <p>These Terms are governed by the laws of India. Please first contact our <Link href="/grievance" className={a}>Grievance Officer</Link> so we can try to fix the problem. Subject to your rights as a consumer to approach a consumer commission, the courts at [City, State] have jurisdiction.</p>
+            </Section>
 
-                    <section>
-                        <h2 className="text-xl font-semibold text-slate-900 mb-3">13. Contact</h2>
-                        <p>For questions about these terms or billing, contact us at <a href="mailto:glysmork@gmail.com" className="text-teal-700 font-medium hover:underline">glysmork@gmail.com</a>.</p>
-                    </section>
-                </div>
-
-                <div className="mt-16 pt-8 border-t border-slate-200 text-center">
-                    <Link href="/privacy" className="text-teal-700 hover:text-teal-700 text-sm font-medium">Privacy Policy</Link>
-                    <span className="text-slate-300 mx-3">•</span>
-                    <Link href="/wallet" className="text-teal-700 hover:text-teal-700 text-sm font-medium">Subscription Plans</Link>
-                    <span className="text-slate-300 mx-3">•</span>
-                    <Link href="/" className="text-slate-500 hover:text-slate-700 text-sm font-medium">Back to Home</Link>
-                </div>
-            </div>
-        </div>
+            <Section title="15. Contact">
+                <p>{LEGAL.operatorName}, {LEGAL.address}. Email: <Mail to={LEGAL.supportEmail} />. See also our <Link href="/contact" className={a}>Contact page</Link>.</p>
+            </Section>
+        </LegalPage>
     );
 }

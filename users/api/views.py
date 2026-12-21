@@ -4,7 +4,7 @@ from rest_framework.views import APIView
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from users.models import Profile, Report
-from .serializers import ProfileSerializer, OnboardingQuizSerializer
+from .serializers import ProfileSerializer, OnboardingQuizSerializer, adult_age_error
 from django.contrib.auth import authenticate, login
 from django.utils import timezone
 from django.db.models import Count
@@ -549,6 +549,16 @@ class RegisterView(APIView):
         if not username or not email or not password:
             return Response({"error": "Username, email, and password are required."}, status=status.HTTP_400_BAD_REQUEST)
 
+        # Glysmork is for adults only (Terms of Service, section 3). Check on the server,
+        # not just in the browser, and don't quietly assume 18 when no age is sent.
+        age_error = adult_age_error(age if 'age' in request.data else None)
+        if age_error:
+            return Response({"error": age_error}, status=status.HTTP_400_BAD_REQUEST)
+        if not request.data.get('confirmed_adult'):
+            return Response({"error": "Please confirm that you are 18 or older."}, status=status.HTTP_400_BAD_REQUEST)
+        if not request.data.get('consent_ai_processing'):
+            return Response({"error": "Please agree to AI processing of your answers; matching needs it."}, status=status.HTTP_400_BAD_REQUEST)
+
         if User.objects.filter(username=username).exists():
             return Response({"error": "Username already exists."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -565,12 +575,16 @@ class RegisterView(APIView):
             
             # Update the profile (which is usually auto-created by a Django signal)
             print("DEBUG: RegisterView.post - update profile")
-            profile, created = Profile.objects.get_or_create(user=user)
+            # Use the profile object cached on `user` (created by the post_save signal). A separate
+            # copy from get_or_create() was overwritten moments later when login() saved the user
+            # and the signal re-saved the stale cached copy: age, gender (and consent) were lost.
+            profile = getattr(user, 'profile', None) or Profile.objects.get_or_create(user=user)[0]
             profile.gender = gender
-            try:
-                profile.age = int(age)
-            except ValueError:
-                pass # fallback to default if parsing fails
+            profile.age = int(age)  # already checked by adult_age_error above
+            from .serializers import CONSENT_VERSION
+            profile.consent_given_at = timezone.now()
+            profile.consent_version = CONSENT_VERSION
+            profile.consent_ai_processing = True
             profile.save()
 
             # Automatically log the user in after registration
@@ -886,8 +900,8 @@ class BlockUserView(APIView):
             if target_user == request.user:
                 return Response({"error": "Cannot block yourself."}, status=status.HTTP_400_BAD_REQUEST)
                 
-            reason = request.data.get('reason', 'No reason provided')
-            Block.objects.get_or_create(blocker=request.user, blocked_user=target_user, defaults={'reason': reason})
+            # The Block model has no `reason` column; passing one made every block request crash.
+            Block.objects.get_or_create(blocker=request.user, blocked_user=target_user)
             
             from users.trust import apply_trust_event
             apply_trust_event(target_user.id, 'blocked', 0, f"Blocked by {request.user.username}")
@@ -966,3 +980,71 @@ class AdminBanUserView(APIView):
         except User.DoesNotExist:
             return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
 
+
+
+class DeleteAccountView(APIView):
+    """
+    Lets a user delete their own account (DPDP Act right to erasure / withdraw consent).
+
+    The account is closed at once and the personal data is wiped. We anonymise rather than
+    hard-delete the User row, because a hard delete would cascade and also erase:
+      * payment records, which must be kept for tax and accounting law, and
+      * pending reports against this user, which would let someone dodge a safety review.
+    The Privacy Policy describes exactly this.
+
+    Body: {"confirm": "<your username>"}
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        if (request.data.get('confirm') or '').strip() != user.username:
+            return Response({"error": "Type your username exactly to confirm."}, status=status.HTTP_400_BAD_REQUEST)
+
+        from django.db import transaction
+        with transaction.atomic():
+            profile = Profile.objects.filter(user=user).first()
+            if profile:
+                if profile.image and not str(profile.image).endswith('default.jpg'):
+                    try:
+                        profile.image.delete(save=False)
+                    except Exception:
+                        pass
+                profile.image = 'default.jpg'
+                profile.bio = ''
+                profile.languages = []
+                profile.psychological_profile = {}
+                profile.self_reported_traits = {}
+                profile.connection_preferences = {}
+                profile.interests = []
+                profile.interests_embedding = []
+                profile.expertise_areas = []
+                profile.expertise_embedding = []
+                profile.conversation_topics = []
+                profile.current_intent = ''
+                profile.persona_image_url = None
+                profile.chat_status_image_url = None
+                profile.fcm_token = None
+                profile.consent_ai_processing = False  # consent withdrawn
+                profile.verification_code = None
+                profile.is_profile_public = False
+                profile.available_for_offline_search = False
+                profile.save()
+
+            # Take the user out of matching queues and saved searches.
+            try:
+                from matchmaking.models import Loop, OfflineSearch
+                Loop.objects.filter(user=user).delete()
+                OfflineSearch.objects.filter(user=user).delete()
+            except Exception:
+                pass
+
+            user.username = f"deleted_{user.id}_{uuid.uuid4().hex[:6]}"
+            user.email = ''
+            user.first_name = ''
+            user.last_name = ''
+            user.set_unusable_password()
+            user.is_active = False  # also makes every existing login token stop working
+            user.save()
+
+        return Response({"message": "Your account has been deleted."}, status=status.HTTP_200_OK)

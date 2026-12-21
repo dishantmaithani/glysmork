@@ -197,6 +197,9 @@ export default function WalletPage() {
                             <Zap className="w-4 h-4 text-teal-700" />
                             Starts right after payment
                         </div>
+                        <div className="flex items-center gap-2">
+                            No auto-renewal · <a href="/refund" className="underline hover:text-slate-900">Refund policy</a>
+                        </div>
                     </div>
                 </section>
             </div>

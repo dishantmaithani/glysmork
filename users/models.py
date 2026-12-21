@@ -59,6 +59,12 @@ class Profile(models.Model):
     hidden_data_fields = models.JSONField(default=list, blank=True, help_text="List of keys in profile to hide from public")
 
     # Push Notifications
+    # Consent record (DPDP Act, 2023): when the user agreed, to which version of the
+    # Privacy Policy, and whether they agreed to AI processing of their answers.
+    consent_given_at = models.DateTimeField(null=True, blank=True)
+    consent_version = models.CharField(max_length=32, blank=True, default='')
+    consent_ai_processing = models.BooleanField(default=False)
+
     fcm_token = models.CharField(max_length=255, blank=True, null=True, help_text="Firebase Cloud Messaging device token")
 
     # Moderation
