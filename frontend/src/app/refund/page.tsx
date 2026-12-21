@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import LegalPage, { Section, List, B, Mail } from '@/components/LegalPage';
-import { LEGAL } from '@/lib/legal';
+import { LEGAL, grievanceOfficer } from '@/lib/legal';
 
 export const metadata: Metadata = { title: 'Refund & Cancellation Policy — Glysmork' };
 
@@ -41,7 +41,7 @@ export default function RefundPolicy() {
             </Section>
 
             <Section title="6. Questions or complaints">
-                <p>If you are not happy with how we handled your request, contact our Grievance Officer, {LEGAL.grievanceOfficerName}, at <Mail to={LEGAL.grievanceEmail} />. You can also approach the National Consumer Helpline (1915 or consumerhelpline.gov.in).</p>
+                <p>If you are not happy with how we handled your request, contact our {grievanceOfficer()} at <Mail to={LEGAL.grievanceEmail} />. You can also approach the National Consumer Helpline (1915 or consumerhelpline.gov.in).</p>
             </Section>
         </LegalPage>
     );

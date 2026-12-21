@@ -64,6 +64,8 @@ class Command(BaseCommand):
             for a, b in Friendship.objects.filter(Q(from_user=user) | Q(to_user=user)).values_list('from_user_id', 'to_user_id'):
                 excluded.update((a, b))
 
+            from users.blocking import blocked_user_ids
+            excluded.update(blocked_user_ids(user))  # never match people who blocked each other
             qs = (Profile.objects.select_related('user')
                   .filter(is_profile_public=True, is_banned=False, available_for_offline_search=True)
                   .exclude(user_id__in=excluded))

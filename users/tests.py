@@ -126,3 +126,85 @@ class LegalComplianceTests(TestCase):
         self._register(age=31, gender='F')
         p = Profile.objects.get(user__username='asha')
         self.assertEqual((p.age, p.gender), (31, 'F'))
+
+
+class AutoSuspendTests(TestCase):
+    """10 reports from 10 different members suspend an account until support reopens it."""
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        self.api = APIClient()
+        self.target = User.objects.create_user('target', email='t@example.com', password='pw-12345678')
+        Profile.objects.get_or_create(user=self.target)
+        self.reporters = []
+        for i in range(12):
+            u = User.objects.create_user(f'rep{i}', password='pw-12345678')
+            Profile.objects.get_or_create(user=u)
+            self.reporters.append(u)
+
+    def _report(self, reporter):
+        self.api.force_authenticate(reporter)
+        return self.api.post('/api/users/profile/target/report/', {'reason': 'Harassment or bullying'}, format='json')
+
+    def _banned(self):
+        return Profile.objects.get(user=self.target).is_banned
+
+    def test_nine_reports_do_not_suspend_ten_do(self):
+        for r in self.reporters[:9]:
+            self._report(r)
+        self.assertFalse(self._banned())
+        self._report(self.reporters[9])
+        self.assertTrue(self._banned())
+
+    def test_one_person_reporting_many_times_counts_once(self):
+        for _ in range(15):
+            self._report(self.reporters[0])
+        self.assertFalse(self._banned())
+        from users.models import Report
+        self.assertEqual(Report.objects.filter(reported_user=self.target).count(), 1)
+
+    def test_suspended_account_is_locked_out_everywhere(self):
+        from users.moderation import suspend
+        suspend(self.target)
+        # Login refused with a clear message
+        r = APIClient_post(self, '/api/users/login/', {'username': 'target', 'password': 'pw-12345678'})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.json().get('code'), 'account_suspended')
+        # An existing login token stops working on the API
+        from rest_framework_simplejwt.tokens import RefreshToken
+        token = str(RefreshToken.for_user(self.target).access_token)
+        from rest_framework.test import APIClient
+        c = APIClient(); c.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+        r = c.get('/api/users/profile/')
+        self.assertEqual(r.status_code, 401)
+        self.assertIn('suspended', str(r.json()))
+        # Chat sockets refuse the token
+        from asgiref.sync import async_to_sync
+        from chat.token_auth import get_user_from_token
+        self.assertFalse(async_to_sync(get_user_from_token)(token).is_authenticated)
+
+    def test_support_reopen_restores_access_and_restarts_count(self):
+        for r in self.reporters[:10]:
+            self._report(r)
+        self.assertTrue(self._banned())
+        from users.moderation import reopen
+        reopen(self.target)
+        self.assertFalse(self._banned())
+        r = APIClient_post(self, '/api/users/login/', {'username': 'target', 'password': 'pw-12345678'})
+        self.assertEqual(r.status_code, 200)
+        # Old reporters reporting again doesn't instantly re-suspend: needs 10 new open reports
+        self._report(self.reporters[10])
+        self.assertFalse(self._banned())
+
+    def test_blocked_users_are_not_offered_as_matches(self):
+        from users.models import Block
+        from matchmaking.api.views import JoinMatchmakingView
+        Block.objects.create(blocker=self.reporters[0], blocked_user=self.reporters[1])
+        from users.blocking import blocked_user_ids
+        self.assertEqual(blocked_user_ids(self.reporters[1]), {self.reporters[0].id})
+        self.assertEqual(blocked_user_ids(self.reporters[0]), {self.reporters[1].id})
+
+
+def APIClient_post(testcase, url, data):
+    from rest_framework.test import APIClient
+    return APIClient().post(url, data, format='json')

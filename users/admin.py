@@ -32,6 +32,24 @@ class ProfileAdmin(admin.ModelAdmin):
         }),
     )
 
+    actions = ['reopen_accounts', 'suspend_accounts']
+
+    @admin.action(description='Reopen suspended accounts (after the member contacted support)')
+    def reopen_accounts(self, request, queryset):
+        from users.moderation import reopen
+        n = 0
+        for profile in queryset.filter(is_banned=True).select_related('user'):
+            reopen(profile.user)
+            n += 1
+        self.message_user(request, f'{n} account(s) reopened. Their report count starts again from zero.')
+
+    @admin.action(description='Suspend selected accounts')
+    def suspend_accounts(self, request, queryset):
+        from users.moderation import suspend
+        for profile in queryset.select_related('user'):
+            suspend(profile.user)
+        self.message_user(request, f'{queryset.count()} account(s) suspended.')
+
 
 @admin.register(Report)
 class ReportAdmin(admin.ModelAdmin):
@@ -55,9 +73,8 @@ class ReportAdmin(admin.ModelAdmin):
 
     @admin.action(description='Ban the reported users')
     def ban_reported_user(self, request, queryset):
-        for report in queryset:
-            profile = report.reported_user.profile
-            profile.is_banned = True
-            profile.save(update_fields=['is_banned'])
+        from users.moderation import suspend
+        for report in queryset.select_related('reported_user'):
+            suspend(report.reported_user)
         queryset.update(status='action_taken')
         self.message_user(request, f'{queryset.count()} user(s) banned.')

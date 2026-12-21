@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import LegalPage, { Section, List, B, Mail } from '@/components/LegalPage';
-import { LEGAL } from '@/lib/legal';
+import { LEGAL, operator, operatorWithAddress } from '@/lib/legal';
 
 export const metadata: Metadata = { title: 'Terms of Service — Glysmork' };
 
@@ -11,7 +11,7 @@ export default function TermsOfService() {
     return (
         <LegalPage
             title="Terms of Service"
-            intro={<p>These Terms are an agreement between you and {LEGAL.operatorName}, {LEGAL.address} (&quot;Glysmork&quot;, &quot;we&quot;, &quot;us&quot;). They apply to the website {LEGAL.siteUrl} and any Glysmork app. Please read them with our <Link href="/privacy" className={a}>Privacy Policy</Link>, <Link href="/community-guidelines" className={a}>Community Guidelines</Link> and <Link href="/refund" className={a}>Refund &amp; Cancellation Policy</Link>, which form part of these Terms.</p>}
+            intro={<p>These Terms are an agreement between you and {operator() === 'Glysmork' ? 'Glysmork' : operatorWithAddress()} (&quot;Glysmork&quot;, &quot;we&quot;, &quot;us&quot;). They apply to the website {LEGAL.siteUrl} and any Glysmork app. Please read them with our <Link href="/privacy" className={a}>Privacy Policy</Link>, <Link href="/community-guidelines" className={a}>Community Guidelines</Link> and <Link href="/refund" className={a}>Refund &amp; Cancellation Policy</Link>, which form part of these Terms.</p>}
         >
             <Section title="1. Accepting these Terms">
                 <p>By creating an account or using Glysmork you agree to these Terms. If you do not agree, please do not use Glysmork.</p>
@@ -53,6 +53,7 @@ export default function TermsOfService() {
                     <li>We do not run background checks on members. Be careful about what you share, and see our <Link href="/community-guidelines" className={a}>Safety tips</Link>.</li>
                     <li>You can <B>report</B> or <B>block</B> any member from the chat menu. Blocking stops that person from messaging or calling you.</li>
                     <li>We review reports. When a chat is reported, our moderators can read that chat to investigate, including messages that were &quot;deleted for everyone&quot;.</li>
+                    <li><B>Automatic suspension:</B> if 10 different members report an account, it is suspended straight away and the member cannot log in. To ask for it to be reopened, the member contacts us at <Mail to={LEGAL.supportEmail} />; we review the reports and reopen the account if they were unfounded. Reporting the same person again only adds to your earlier report.</li>
                     <li>We may remove content, limit features, or suspend or close accounts that break these Terms or the law. Where reasonable, we tell you why and you can ask our Grievance Officer to review the decision.</li>
                     <li>We remove unlawful content when a court or the government lawfully orders us to, within the time the law sets.</li>
                 </List>
@@ -96,11 +97,11 @@ export default function TermsOfService() {
             </Section>
 
             <Section title="14. Law and disputes">
-                <p>These Terms are governed by the laws of India. Please first contact our <Link href="/grievance" className={a}>Grievance Officer</Link> so we can try to fix the problem. Subject to your rights as a consumer to approach a consumer commission, the courts at [City, State] have jurisdiction.</p>
+                <p>These Terms are governed by the laws of India. Please first contact our <Link href="/grievance" className={a}>Grievance Officer</Link> so we can try to fix the problem. Subject to your rights as a consumer to approach a consumer commission, the courts in India have jurisdiction.</p>
             </Section>
 
             <Section title="15. Contact">
-                <p>{LEGAL.operatorName}, {LEGAL.address}. Email: <Mail to={LEGAL.supportEmail} />. See also our <Link href="/contact" className={a}>Contact page</Link>.</p>
+                <p>{operatorWithAddress()}. Email: <Mail to={LEGAL.supportEmail} />. See also our <Link href="/contact" className={a}>Contact page</Link>.</p>
             </Section>
         </LegalPage>
     );

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import LegalPage, { Section, List, B, Mail } from '@/components/LegalPage';
-import { LEGAL } from '@/lib/legal';
+import { LEGAL, operatorWithAddress, grievanceOfficer } from '@/lib/legal';
 
 export const metadata: Metadata = { title: 'Privacy Policy — Glysmork' };
 
@@ -9,7 +9,7 @@ export default function PrivacyPolicy() {
     return (
         <LegalPage
             title="Privacy Policy"
-            intro={<p>This policy explains what personal data Glysmork collects, why, who we share it with, how long we keep it and what rights you have. It is written to meet India&apos;s Digital Personal Data Protection Act, 2023 (&quot;DPDP Act&quot;) and the Information Technology Act, 2000 and its rules. In this policy &quot;Glysmork&quot;, &quot;we&quot; and &quot;us&quot; mean {LEGAL.operatorName}, {LEGAL.address}, which is the Data Fiduciary for your data.</p>}
+            intro={<p>This policy explains what personal data Glysmork collects, why, who we share it with, how long we keep it and what rights you have. It is written to meet India&apos;s Digital Personal Data Protection Act, 2023 (&quot;DPDP Act&quot;) and the Information Technology Act, 2000 and its rules. In this policy &quot;Glysmork&quot;, &quot;we&quot; and &quot;us&quot; mean {operatorWithAddress()}, which is the Data Fiduciary for your data.</p>}
         >
             <Section title="1. Who can use Glysmork">
                 <p>Glysmork is only for people who are <B>18 or older</B>. We do not knowingly collect data from anyone under 18. If we learn that an account belongs to someone under 18, we will close it and delete its data. If you believe a child is using Glysmork, write to <Mail to={LEGAL.grievanceEmail} />.</p>
@@ -62,7 +62,7 @@ export default function PrivacyPolicy() {
                 <List>
                     <li><B>Your account and profile:</B> while your account is open. When you delete your account, your profile, photo, quiz answers, AI summary and embeddings are erased straight away.</li>
                     <li><B>Chats:</B> Roulette chats are temporary and are deleted within 24 hours after the chat ends. Direct-message chats are kept while either person still has an account, because they belong to both people. When you delete your account, messages you sent stay visible to the other person, but your name is replaced with an anonymous &quot;deleted_…&quot; label.</li>
-                    <li><B>Reports and safety records:</B> kept until the review is finished and then for up to [1 year] to deal with repeat abuse and legal claims.</li>
+                    <li><B>Reports and safety records:</B> kept until the review is finished and then for up to 1 year to deal with repeat abuse and legal claims.</li>
                     <li><B>Payment records:</B> kept for the period required by Indian tax and accounting law (generally 8 years), with your name and email removed once your account is deleted.</li>
                     <li><B>After you delete your account:</B> where the IT Rules require it, we may keep the information needed for investigations for 180 days, or longer if a court or government agency asks.</li>
                 </List>
@@ -89,7 +89,7 @@ export default function PrivacyPolicy() {
             </Section>
 
             <Section title="11. Grievance Officer and contact">
-                <p>{LEGAL.grievanceOfficerName}, {LEGAL.grievanceOfficerDesignation}<br />{LEGAL.operatorName}, {LEGAL.address}<br />Email: <Mail to={LEGAL.grievanceEmail} /></p>
+                <p>{grievanceOfficer()}<br />{operatorWithAddress()}<br />Email: <Mail to={LEGAL.grievanceEmail} /></p>
                 <p>See the <Link href="/grievance" className="text-teal-700 font-medium hover:underline">Grievance Officer page</Link> for how complaints are handled and how long we take.</p>
             </Section>
 

@@ -140,7 +140,8 @@ CSRF_TRUSTED_ORIGINS = [
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        # Same as simplejwt's JWTAuthentication, but also refuses suspended accounts.
+        'users.authentication.ActiveJWTAuthentication',
     ],
     # SECURITY: every API view requires a logged-in user unless it explicitly opts out
     # with permission_classes = [AllowAny] (login, register, social login, plans, ...).

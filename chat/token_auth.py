@@ -8,7 +8,10 @@ def get_user_from_token(token):
     try:
         access_token = AccessToken(token)
         user = User.objects.get(id=access_token['user_id'])
-        print(f"WS AUTH: Successful for user {user.username}")
+        # Deleted (inactive) and suspended accounts can't open chat or call sockets.
+        from users.moderation import is_suspended
+        if not user.is_active or is_suspended(user):
+            return AnonymousUser()
         return user
     except Exception as e:
         print(f"WS AUTH ERROR: Token invalid or expired. Error: {e}")

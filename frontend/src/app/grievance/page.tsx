@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import LegalPage, { Section, List, B, Mail } from '@/components/LegalPage';
-import { LEGAL } from '@/lib/legal';
+import { LEGAL, operator } from '@/lib/legal';
 
 export const metadata: Metadata = { title: 'Grievance Officer — Glysmork' };
 
@@ -12,9 +12,9 @@ export default function Grievance() {
         >
             <Section title="Grievance Officer">
                 <p>
-                    <B>{LEGAL.grievanceOfficerName}</B><br />
-                    {LEGAL.grievanceOfficerDesignation}, {LEGAL.operatorName}<br />
-                    {LEGAL.address}<br />
+                    {LEGAL.grievanceOfficerName && <><B>{LEGAL.grievanceOfficerName}</B><br /></>}
+                    {LEGAL.grievanceOfficerDesignation}, {operator()}<br />
+                    {LEGAL.address && <>{LEGAL.address}<br /></>}
                     Email: <Mail to={LEGAL.grievanceEmail} />
                     {LEGAL.phone && <><br />Phone: {LEGAL.phone}</>}
                 </p>

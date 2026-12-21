@@ -8,6 +8,7 @@ from .serializers import ProfileSerializer, OnboardingQuizSerializer, adult_age_
 from django.contrib.auth import authenticate, login
 from django.utils import timezone
 from django.db.models import Count
+from django.db.models import F as models_F
 from django.contrib.auth.models import User
 from datetime import timedelta
 import os
@@ -394,6 +395,10 @@ class GoogleLoginView(APIView):
             profile.auth_provider = 'google'
             profile.save()
 
+            from users.moderation import is_suspended, SUSPENDED_MESSAGE, SUSPENDED_CODE
+            if is_suspended(user):
+                return Response({"error": SUSPENDED_MESSAGE, "code": SUSPENDED_CODE}, status=status.HTTP_403_FORBIDDEN)
+
             # Generate tokens
             refresh = RefreshToken.for_user(user)
             
@@ -480,6 +485,10 @@ class FacebookLoginView(APIView):
             profile.auth_provider = 'facebook'
             profile.save()
 
+            from users.moderation import is_suspended, SUSPENDED_MESSAGE, SUSPENDED_CODE
+            if is_suspended(user):
+                return Response({"error": SUSPENDED_MESSAGE, "code": SUSPENDED_CODE}, status=status.HTTP_403_FORBIDDEN)
+
             # Generate tokens
             refresh = RefreshToken.for_user(user)
             
@@ -514,6 +523,9 @@ class LoginView(APIView):
         print(f"DEBUG: LoginView.post - user is {user}")
         
         if user is not None:
+            from users.moderation import is_suspended, SUSPENDED_MESSAGE, SUSPENDED_CODE
+            if is_suspended(user):
+                return Response({"error": SUSPENDED_MESSAGE, "code": SUSPENDED_CODE}, status=status.HTTP_403_FORBIDDEN)
             # We don't really need to login(request, user) if we just use JWT,
             # but keeping it doesn't hurt unless we want statelessness. Let's keep it.
             login(request, user)
@@ -878,8 +890,19 @@ class ReportUserView(APIView):
             if target_user == request.user:
                 return Response({"error": "Cannot report yourself."}, status=status.HTTP_400_BAD_REQUEST)
                 
-            reason = request.data.get('reason', 'No reason provided')
+            reason = (request.data.get('reason') or 'No reason provided')[:1000]
+            # One open report per person: pressing Report again only adds the new reason,
+            # so a single member can't push someone toward automatic suspension.
+            existing = Report.objects.filter(reporter=request.user, reported_user=target_user, status='pending').first()
+            if existing:
+                existing.reason = f"{existing.reason}\n---\n{reason}"[:5000]
+                existing.save(update_fields=['reason'])
+                return Response({"message": "Thanks, we've added this to your earlier report."}, status=status.HTTP_200_OK)
             Report.objects.create(reporter=request.user, reported_user=target_user, reason=reason)
+            Profile.objects.filter(user=target_user).update(reports_received=models_F('reports_received') + 1)
+
+            from users.moderation import check_auto_suspend
+            check_auto_suspend(target_user)
             
             from users.trust import apply_trust_event
             apply_trust_event(target_user.id, 'reported', 0, f"Reported by {request.user.username} for {reason}")
@@ -968,14 +991,13 @@ class AdminBanUserView(APIView):
         try:
             user = User.objects.get(username=username)
             profile = user.profile
-            profile.is_banned = not profile.is_banned
-            profile.save()
-            
-            # If banned, mark related reports as action_taken
+            from users.moderation import suspend, reopen
             if profile.is_banned:
-                from users.models import Report
-                Report.objects.filter(reported_user=user).update(status='action_taken')
-                
+                reopen(user)   # support reopened the account; report count starts again
+            else:
+                suspend(user)
+            profile.refresh_from_db()
+
             return Response({"message": f"User {username} ban status updated to {profile.is_banned}", "is_banned": profile.is_banned})
         except User.DoesNotExist:
             return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)

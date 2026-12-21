@@ -73,6 +73,7 @@ export default function CommunityGuidelines() {
             </Section>
 
             <Section title="9. What happens if rules are broken">
+                <p>If <B>10 different members</B> report an account, it is suspended automatically until our support team reviews it. A suspended member can email <Mail to={LEGAL.supportEmail} /> to ask for the account to be reopened.</p>
                 <p>Depending on how serious it is, we may warn you, remove content, lower your Trust Score, limit features, or suspend or permanently ban your account. Serious illegal activity is reported to the authorities. If you think we got it wrong, write to <Mail to={LEGAL.grievanceEmail} />.</p>
             </Section>
         </LegalPage>

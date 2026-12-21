@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import LegalPage, { Section, B, Mail } from '@/components/LegalPage';
-import { LEGAL } from '@/lib/legal';
+import { LEGAL, operator } from '@/lib/legal';
 
 export const metadata: Metadata = { title: 'Contact Us — Glysmork' };
 
@@ -12,8 +12,8 @@ export default function Contact() {
         <LegalPage title="Contact Us">
             <Section title="Who runs Glysmork">
                 <p>
-                    <B>{LEGAL.operatorName}</B><br />
-                    {LEGAL.address}
+                    <B>{operator()}</B>
+                    {LEGAL.address && <><br />{LEGAL.address}</>}
                 </p>
             </Section>
 

@@ -98,13 +98,17 @@ export async function fetchApi(endpoint: string, options: RequestInit = {}) {
     });
 
     if (response.status === 401) {
+        // A suspended account gets 401 with code "account_suspended": show why on the login page.
+        const body = await response.clone().json().catch(() => null);
+        const suspended = body?.code === 'account_suspended' || body?.detail?.code === 'account_suspended'
+            || (typeof body?.detail === 'string' && body.detail.includes('suspended'));
         if (typeof window !== 'undefined') {
             localStorage.removeItem('access_token');
             localStorage.removeItem('refresh_token');
             localStorage.removeItem('user');
-            window.location.href = '/login';
+            window.location.href = suspended ? '/login?suspended=1' : '/login';
         }
-        throw new Error('Session expired. Please log in again.');
+        throw new Error(suspended ? 'Your account has been suspended.' : 'Session expired. Please log in again.');
     }
 
     if (!response.ok) {

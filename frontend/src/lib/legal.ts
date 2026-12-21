@@ -1,14 +1,18 @@
 /**
  * Business details shown on every legal page.
- * FILL THESE IN before this goes live — anything in [square brackets] is a placeholder.
+ *
+ * Anything left as an empty string is simply hidden on the pages, so the site can go live
+ * before these are known. Fill them in as soon as you have them: Indian law (IT Rules 2021,
+ * Consumer Protection (E-Commerce) Rules 2020) expects a named Grievance Officer and a
+ * postal address to be shown.
  */
 export const LEGAL = {
-    /** Legal name of the person or company that runs Glysmork, e.g. "Dishant Maithani (sole proprietor)" or "Glysmork Technologies Pvt. Ltd." */
-    operatorName: '[Legal name of the business or owner]',
-    /** Full postal address in India */
-    address: '[Full postal address, City, State, PIN code, India]',
-    /** Grievance Officer required by the IT Rules, 2021 (can be the owner) */
-    grievanceOfficerName: '[Grievance Officer name]',
+    /** Legal name of the person or company that runs Glysmork, e.g. "Dishant Maithani" or "Glysmork Technologies Pvt. Ltd." */
+    operatorName: '',
+    /** Full postal address in India, e.g. "12 MG Road, Dehradun, Uttarakhand 248001, India" */
+    address: '',
+    /** Grievance Officer (IT Rules 2021). Can be the owner. */
+    grievanceOfficerName: '',
     grievanceOfficerDesignation: 'Grievance Officer',
     /** Prefer an address on your own domain, e.g. grievance@glysmork.com */
     grievanceEmail: 'glysmork@gmail.com',
@@ -19,3 +23,18 @@ export const LEGAL = {
     lastUpdated: 'December 21, 2026',
     siteUrl: 'https://www.glysmork.com',
 };
+
+/** Who runs Glysmork, for sentences: the legal name if set, otherwise "Glysmork". */
+export function operator(): string {
+    return LEGAL.operatorName || 'Glysmork';
+}
+
+/** "Name, Address" (or just the name) for sentences. */
+export function operatorWithAddress(): string {
+    return [operator(), LEGAL.address].filter(Boolean).join(', ');
+}
+
+/** "Name, Grievance Officer" or just "Grievance Officer". */
+export function grievanceOfficer(): string {
+    return [LEGAL.grievanceOfficerName, LEGAL.grievanceOfficerDesignation].filter(Boolean).join(', ');
+}
