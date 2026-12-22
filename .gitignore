@@ -37,3 +37,14 @@ test_api_*.py
 test_api_*.txt
 
 pem_folder/
+
+# Never commit people's photos, database dumps or debug output (personal data; this repo is public)
+/profile_pics/
+/media/
+*.dump
+*.sqlite3
+db_output.txt
+debug_*.txt
+check_output.txt
+error_*.txt
+test_results.txt

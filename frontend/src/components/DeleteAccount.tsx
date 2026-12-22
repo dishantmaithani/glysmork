@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from 'react';
-import { fetchApi } from '@/lib/api';
+import { fetchApi, API_BASE_URL } from '@/lib/api';
 
 /**
  * "Delete my account" (DPDP Act: right to erasure and to withdraw consent).
@@ -13,6 +13,33 @@ export default function DeleteAccount({ username }: { username: string }) {
     const [confirm, setConfirm] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const [exporting, setExporting] = useState(false);
+    const [exportError, setExportError] = useState('');
+
+    // "Download my data" (DPDP Act right to a summary of your personal data)
+    const downloadData = async () => {
+        setExporting(true);
+        setExportError('');
+        try {
+            const res = await fetch(`${API_BASE_URL}/users/account/export/`, {
+                headers: { Authorization: `Bearer ${localStorage.getItem('access_token') || ''}` },
+            });
+            if (!res.ok) throw new Error(String(res.status));
+            const blob = await res.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `glysmork-my-data-${username}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch {
+            setExportError('Could not download your data. Please try again.');
+        } finally {
+            setExporting(false);
+        }
+    };
 
     const deleteAccount = async () => {
         setBusy(true);
@@ -33,7 +60,18 @@ export default function DeleteAccount({ username }: { username: string }) {
     };
 
     return (
-        <section className="mt-10 rounded-3xl border border-rose-200 bg-white p-6">
+        <>
+        <section className="mt-10 rounded-3xl border border-sand-200 bg-white p-6">
+            <h3 className="font-semibold text-slate-900">Your data</h3>
+            <p className="text-sm text-slate-600 mt-1">
+                Download a copy of everything Glysmork holds about you: your account, profile, AI summary, messages you sent, connections and payments.
+            </p>
+            <button onClick={downloadData} disabled={exporting} className="mt-4 px-5 py-2.5 rounded-full border border-slate-300 text-slate-800 text-sm font-semibold hover:bg-slate-50 disabled:opacity-60">
+                {exporting ? 'Preparing…' : 'Download my data'}
+            </button>
+            {exportError && <p className="mt-2 text-sm text-rose-600">{exportError}</p>}
+        </section>
+        <section className="mt-6 rounded-3xl border border-rose-200 bg-white p-6">
             <h3 className="font-semibold text-slate-900">Delete my account</h3>
             <p className="text-sm text-slate-600 mt-1">
                 This closes your account straight away and erases your profile, photo, quiz answers and AI summary. Messages you already sent stay with the people you sent them to, under an anonymous name. Payment records are kept as tax law requires.{' '}
@@ -70,5 +108,6 @@ export default function DeleteAccount({ username }: { username: string }) {
                 </div>
             )}
         </section>
+        </>
     );
 }

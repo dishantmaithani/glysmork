@@ -1070,3 +1070,115 @@ class DeleteAccountView(APIView):
             user.save()
 
         return Response({"message": "Your account has been deleted."}, status=status.HTTP_200_OK)
+
+
+class ExportMyDataView(APIView):
+    """
+    "Download my data" (DPDP Act, 2023, s.11: right to a summary of your personal data).
+    Returns everything we hold about the signed-in user as one JSON file.
+    Other people's private data is left out: for reports and blocks we show only usernames.
+    """
+    permission_classes = [IsAuthenticated]
+
+    SKIP = {'password', 'verification_code', 'fcm_token', 'interests_embedding', 'expertise_embedding'}
+
+    def _rows(self, qs, skip=()):
+        from django.forms.models import model_to_dict
+        rows = []
+        for obj in qs:
+            d = model_to_dict(obj)
+            for f in obj._meta.fields:  # model_to_dict drops non-editable fields like created_at
+                if f.name not in d:
+                    d[f.name] = getattr(obj, f.attname, None)
+            for k in list(d):
+                if k in self.SKIP or k in skip:
+                    d.pop(k)
+                elif hasattr(d[k], 'name') and not isinstance(d[k], (str, int)):
+                    d[k] = str(d[k])  # files and images: just the stored name
+            rows.append(d)
+        return rows
+
+    def get(self, request):
+        import json
+        from django.core.serializers.json import DjangoJSONEncoder
+        from django.http import HttpResponse
+        from django.utils import timezone
+        u = request.user
+        data = {
+            'exported_at': timezone.now(),
+            'about_this_file': 'All personal data Glysmork holds about your account. Questions: see https://www.glysmork.com/privacy',
+            'account': {
+                'username': u.username, 'email': u.email, 'date_joined': u.date_joined, 'last_login': u.last_login,
+            },
+            'profile': self._rows(Profile.objects.filter(user=u), skip=('id', 'user')),
+            'note_on_ai_data': 'Number-based "embeddings" of your interests are left out of this file because they are not readable; they are erased when you delete your account.',
+        }
+
+        def add(key, fn):
+            try:
+                data[key] = fn()
+            except Exception as e:  # one missing app must not break the whole export
+                data[key] = f'unavailable: {e.__class__.__name__}'
+
+        from users.models import Report, Block, TrustEvent
+        add('reports_you_made', lambda: [{'about': r.reported_user.username, 'reason': r.reason, 'status': r.status,
+                                          'created_at': getattr(r, 'created_at', None)} for r in Report.objects.filter(reporter=u).select_related('reported_user')])
+        add('people_you_blocked', lambda: [b.blocked_user.username for b in Block.objects.filter(blocker=u).select_related('blocked_user')])
+        add('trust_score_history', lambda: self._rows(TrustEvent.objects.filter(user=u), skip=('id', 'user')))
+
+        def messages():
+            from room.models import Message
+            return [{'chat': m.room.name, 'text': m.value, 'sent_at': m.date,
+                     'deleted_for_everyone': m.deleted_for_everyone}
+                    for m in Message.objects.filter(user=u).select_related('room').order_by('id')]
+        add('messages_you_sent', messages)
+
+        def payments():
+            from wallet.models import Payment, Subscription
+            return {'payments': self._rows(Payment.objects.filter(user=u), skip=('user',)),
+                    'subscriptions': self._rows(Subscription.objects.filter(user=u), skip=('user',))}
+        add('payments', payments)
+
+        def social():
+            from matchmaking.models import Friendship, MatchHistory, OfflineSearch
+            from django.db.models import Q
+            return {
+                'connections': [{'with': (f.to_user if f.from_user_id == u.id else f.from_user).username, 'status': getattr(f, 'status', None),
+                                 'since': getattr(f, 'created_at', None)}
+                                for f in Friendship.objects.filter(Q(from_user=u) | Q(to_user=u)).select_related('from_user', 'to_user')],
+                'match_history': [{'with': (m.user2 if m.user1_id == u.id else m.user1).username, 'at': getattr(m, 'created_at', None) or getattr(m, 'timestamp', None)}
+                                  for m in MatchHistory.objects.filter(Q(user1=u) | Q(user2=u)).select_related('user1', 'user2')],
+                'saved_searches': self._rows(OfflineSearch.objects.filter(user=u), skip=('user', 'query_embedding', 'embedding')),
+            }
+        add('connections_and_matches', social)
+
+        body = json.dumps(data, cls=DjangoJSONEncoder, indent=2, ensure_ascii=False, default=str)
+        resp = HttpResponse(body, content_type='application/json; charset=utf-8')
+        resp['Content-Disposition'] = f'attachment; filename="glysmork-my-data-{u.username}.json"'
+        return resp
+
+
+class PolicyStatusView(APIView):
+    """
+    GET: has the user accepted the current Terms/Privacy version?
+    POST: record acceptance now (DPDP consent record; IT Rules 3(1)(f) periodic notice of rules).
+    Body for POST: {"consent_ai_processing": true}
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from .serializers import CONSENT_VERSION
+        p = Profile.objects.filter(user=request.user).first()
+        accepted = (p.consent_version if p else '') or ''
+        return Response({'current_version': CONSENT_VERSION, 'accepted_version': accepted,
+                         'needs_acceptance': accepted != CONSENT_VERSION})
+
+    def post(self, request):
+        from .serializers import CONSENT_VERSION
+        from django.utils import timezone
+        if not request.data.get('consent_ai_processing'):
+            return Response({"error": "Matching needs your consent to AI processing. If you don't agree, you can delete your account from your profile."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        Profile.objects.filter(user=request.user).update(
+            consent_given_at=timezone.now(), consent_version=CONSENT_VERSION, consent_ai_processing=True)
+        return Response({'accepted_version': CONSENT_VERSION})

@@ -7,6 +7,7 @@ import { ArrowLeft, Send, Phone, PhoneOff, Video, VideoOff, CheckCheck, Trash2, 
 import Link from 'next/link';
 import Avatar from '@/components/Avatar';
 import { useCall } from '@/components/CallProvider';
+import CrisisBanner from '@/components/CrisisBanner';
 import { fetchApi, getMediaUrl, getWsBase, API_BASE_URL } from '@/lib/api';
 import { callLabel } from '@/lib/callLabel';
 
@@ -49,7 +50,7 @@ export default function DMPage() {
     const [showMore, setShowMore] = useState(false);
     // Report / Block panel (IT Rules 2021: users must be able to complain about other users)
     const [safetyPanel, setSafetyPanel] = useState<null | 'report' | 'block'>(null);
-    const [reportReason, setReportReason] = useState('Harassment or bullying');
+    const [reportReason, setReportReason] = useState('Blackmail or threatening to share images');
     const [reportDetails, setReportDetails] = useState('');
     const [safetyBusy, setSafetyBusy] = useState(false);
     const [safetyNotice, setSafetyNotice] = useState('');
@@ -540,7 +541,7 @@ export default function DMPage() {
                             </div>
                             <p className="text-xs text-slate-600">Our moderators will read this chat to check what happened. {peerUsername} won&apos;t be told who reported them.</p>
                             <select value={reportReason} onChange={(e) => setReportReason(e.target.value)} className="w-full border border-sand-200 rounded-lg px-3 py-2 bg-white">
-                                {['Harassment or bullying', 'Sexual content or nudity', 'Scam or asking for money', 'Fake profile or impersonation', 'Seems under 18', 'Hate speech', 'Threats or violence', 'Spam or advertising', 'Something else'].map(r => <option key={r}>{r}</option>)}
+                                {['Blackmail or threatening to share images', 'Harassment or bullying', 'Sexual content or nudity', 'Scam or asking for money', 'Fake profile or impersonation', 'Seems under 18', 'Hate speech', 'Threats or violence', 'Spam or advertising', 'Something else'].map(r => <option key={r}>{r}</option>)}
                             </select>
                             <textarea value={reportDetails} onChange={(e) => setReportDetails(e.target.value)} maxLength={500} rows={2} placeholder="Anything else we should know? (optional)" className="w-full border border-sand-200 rounded-lg px-3 py-2" />
                             <button onClick={submitReport} disabled={safetyBusy} className="px-4 py-2 rounded-full bg-slate-900 text-white font-semibold disabled:opacity-60">{safetyBusy ? 'Sending…' : 'Send report'}</button>
@@ -564,6 +565,8 @@ export default function DMPage() {
                     )}
                 </div>
             )}
+
+            <CrisisBanner texts={messages.map(m => m.text)} />
 
             {/* ── Messages ── */}
             <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">

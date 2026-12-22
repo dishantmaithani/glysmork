@@ -1,5 +1,6 @@
 "use client";
 
+import CrisisBanner from '@/components/CrisisBanner';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Send, LogOut, UserPlus, Phone, Video, VideoOff, Check, AlertTriangle, Fingerprint, Activity, Terminal, ArrowLeft, ShieldAlert } from 'lucide-react';
@@ -540,6 +541,7 @@ export default function ChatRoom() {
                 )}
             </AnimatePresence>
 
+            <CrisisBanner texts={messages.map(m => m.text)} />
             {/* Messages Area */}
             <main ref={scrollContainerRef} className="flex-1 overflow-y-auto min-h-0 p-4 md:p-6 space-y-3 bg-slate-50 overscroll-contain">
 

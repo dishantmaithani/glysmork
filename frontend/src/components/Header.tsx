@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { usePathname } from 'next/navigation'; 
 import { useNotification } from './NotificationProvider';
 import { fetchApi } from '@/lib/api';
+import PolicyBanner from './PolicyBanner';
 
 export default function Header() {
     const { onlineStatus } = useNotification();
@@ -58,6 +59,8 @@ export default function Header() {
     };
 
     return (
+        <>
+        <PolicyBanner />
         <header className="fixed top-0 left-0 right-0 h-16 px-4 sm:px-6 z-50 flex justify-between items-center bg-white/95 border-b border-sand-200">
             {/* Logo */}
             <div>
@@ -184,5 +187,6 @@ export default function Header() {
                 )}
             </AnimatePresence>
         </header>
+        </>
     );
 }

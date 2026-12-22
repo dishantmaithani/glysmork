@@ -71,7 +71,7 @@ export default function PrivacyPolicy() {
             <Section title="8. Your rights">
                 <p>Under the DPDP Act you have the right to:</p>
                 <List>
-                    <li><B>Get a summary</B> of your personal data we hold and who we shared it with.</li>
+                    <li><B>Get a summary</B> of your personal data we hold and who we shared it with. You can download a copy yourself from <Link href="/profile" className="text-teal-700 font-medium hover:underline">Profile → Download my data</Link>.</li>
                     <li><B>Correct or update</B> it. Most of it you can change yourself on your profile page.</li>
                     <li><B>Erase it and withdraw consent.</B> Use <Link href="/profile" className="text-teal-700 font-medium hover:underline">Profile → Delete my account</Link>, or write to us. Withdrawing consent is as easy as giving it; it does not affect what we did before.</li>
                     <li><B>Nominate</B> someone to use these rights for you if you die or become unable to.</li>

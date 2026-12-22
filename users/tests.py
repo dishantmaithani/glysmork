@@ -208,3 +208,35 @@ class AutoSuspendTests(TestCase):
 def APIClient_post(testcase, url, data):
     from rest_framework.test import APIClient
     return APIClient().post(url, data, format='json')
+
+
+class ExportMyDataTests(TestCase):
+    def test_export_contains_my_data_and_no_secrets(self):
+        from rest_framework.test import APIClient
+        import json
+        u = User.objects.create_user('nina', email='n@example.com', password='pw-12345678')
+        p, _ = Profile.objects.get_or_create(user=u); p.bio = 'likes cricket'; p.save()
+        c = APIClient(); c.force_authenticate(u)
+        r = c.get('/api/users/account/export/')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('attachment', r['Content-Disposition'])
+        data = json.loads(r.content)
+        self.assertEqual(data['account']['email'], 'n@example.com')
+        self.assertEqual(data['profile'][0]['bio'], 'likes cricket')
+        self.assertNotIn('password', r.content.decode())
+        for key in ('messages_you_sent', 'payments', 'connections_and_matches', 'reports_you_made'):
+            self.assertNotIsInstance(data[key], str, f'{key}: {data[key]}')
+
+
+class PolicyStatusTests(TestCase):
+    def test_existing_user_must_accept_then_is_recorded(self):
+        from rest_framework.test import APIClient
+        u = User.objects.create_user('old_member', password='pw-12345678')
+        Profile.objects.get_or_create(user=u)
+        c = APIClient(); c.force_authenticate(u)
+        self.assertTrue(c.get('/api/users/account/policies/').json()['needs_acceptance'])
+        self.assertEqual(c.post('/api/users/account/policies/', {}, format='json').status_code, 400)
+        self.assertEqual(c.post('/api/users/account/policies/', {'consent_ai_processing': True}, format='json').status_code, 200)
+        self.assertFalse(c.get('/api/users/account/policies/').json()['needs_acceptance'])
+        p = Profile.objects.get(user=u)
+        self.assertTrue(p.consent_ai_processing and p.consent_given_at)
