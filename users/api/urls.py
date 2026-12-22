@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import ProfileDetailView, PublicProfileView, AIOnboardingQuizView, ImprovementBotView, LoginView, RegisterView, GoogleLoginView, FacebookLoginView, OnlineCountView, HeartbeatView, AnalyticsView, AdminAnalyticsView, TrustScoreView, ReportUserView, BlockUserView, ImageUploadView, AdminReportListView, AdminReportContextView, AdminBanUserView
+from .views import ProfileDetailView, PublicProfileView, AIOnboardingQuizView, ImprovementBotView, LoginView, RegisterView, GoogleLoginView, FacebookLoginView, OnlineCountView, HeartbeatView, AnalyticsView, AdminAnalyticsView, TrustScoreView, ReportUserView, BlockUserView, ImageUploadView, AdminReportListView, AdminReportContextView, AdminBanUserView, DeleteAccountView, ExportMyDataView, PolicyStatusView
 from .subscriptions import StripeCheckoutView, StripeWebhookView
 
 urlpatterns = [
@@ -8,6 +8,9 @@ urlpatterns = [
     path('google-login/', GoogleLoginView.as_view(), name='api-google-login'),
     path('facebook-login/', FacebookLoginView.as_view(), name='api-facebook-login'),
     path('profile/', ProfileDetailView.as_view(), name='api-profile-detail'),
+    path('account/delete/', DeleteAccountView.as_view(), name='api-delete-account'),
+    path('account/export/', ExportMyDataView.as_view(), name='api-export-my-data'),
+    path('account/policies/', PolicyStatusView.as_view(), name='api-policy-status'),
     path('profile/image/', ImageUploadView.as_view(), name='api-profile-image'),
     path('profile/<str:username>/', PublicProfileView.as_view(), name='api-public-profile'),
     path('profile/<str:username>/trust/', TrustScoreView.as_view(), name='api-trust-score'),

@@ -31,6 +31,10 @@ export default function SignUp() {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMsg, setErrorMsg] = useState('');
     const [agreedToTerms, setAgreedToTerms] = useState(false);
+    // Separate, specific consents (DPDP Act): each one must be ticked on its own.
+    const [confirmedAdult, setConfirmedAdult] = useState(false);
+    const [consentAi, setConsentAi] = useState(false);
+    const [agreedSafety, setAgreedSafety] = useState(false);
 
     const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
 
@@ -106,6 +110,15 @@ export default function SignUp() {
     const handleProfileHydration = async (e: React.FormEvent) => {
         e.preventDefault();
         setErrorMsg('');
+        const ageNum = parseInt(age);
+        if (!ageNum || ageNum < 18) {
+            setErrorMsg("You must be 18 or older to use Glysmork.");
+            return;
+        }
+        if (!confirmedAdult || !consentAi || !agreedSafety) {
+            setErrorMsg("Please tick all three boxes to continue.");
+            return;
+        }
         setIsSubmitting(true);
 
         try {
@@ -118,7 +131,9 @@ export default function SignUp() {
                         password,
                         username: name,
                         gender,
-                        age: age ? parseInt(age) : 18
+                        age: parseInt(age),
+                        confirmed_adult: confirmedAdult,
+                        consent_ai_processing: consentAi
                     })
                 });
                 
@@ -135,7 +150,8 @@ export default function SignUp() {
                     body: JSON.stringify({
                         user: { username: name },
                         gender: gender,
-                        age: age ? parseInt(age) : 18
+                        age: parseInt(age),
+                        consent_ai_processing: consentAi
                     })
                 });
 
@@ -196,67 +212,16 @@ export default function SignUp() {
 
                                 {/* Terms and Conditions */}
                                 <div className="w-full max-w-[320px] flex flex-col gap-3 mx-auto">
-                                    <div className="bg-white/60 border border-slate-200 rounded-xl p-4 h-[160px] overflow-y-auto text-[11px] text-slate-600 space-y-4 shadow-inner custom-scrollbar">
-                                        <div>
-                                            <h4 className="font-bold text-slate-800 text-[12px] mb-1">Terms of Service</h4>
-                                            <p className="mb-2">By accessing or using this website, you agree to be bound by these Terms.</p>
-                                            <ul className="space-y-1.5">
-                                                <li><strong>1. User Responsibility:</strong> Users are solely responsible for their actions, behavior, and interactions with other users both online and offline.</li>
-                                                <li><strong>2. No Background Verification:</strong> We do not verify the identity, background, or intentions of any user. You agree to interact with others at your own risk.</li>
-                                                <li><strong>3. Platform Role:</strong> This website acts only as a platform to connect individuals. We do not participate in, control, or take responsibility for any interactions, meetings, or agreements between users.</li>
-                                                <li><strong>4. Prohibited Activities:</strong> Users must not engage in illegal, harmful, abusive, fraudulent, or misleading activities.</li>
-                                                <li><strong>5. Content Responsibility:</strong> Users are responsible for any content they post. We are not liable for user-generated content.</li>
-                                                <li><strong>6. Limitation of Liability:</strong> We are not liable for any damages, losses, injuries, or disputes arising from use of this platform.</li>
-                                                <li><strong>7. Termination:</strong> We reserve the right to suspend or terminate any account at our discretion.</li>
-                                                <li><strong>8. Acceptance:</strong> By using this website, you confirm that you understand and accept these terms.</li>
-                                            </ul>
-                                        </div>
-
-                                        <div>
-                                            <h4 className="font-bold text-slate-800 text-[12px] mb-1">Privacy Policy</h4>
-                                            <p className="mb-2">We respect your privacy and are committed to protecting your personal data.</p>
-                                            <ul className="space-y-1.5">
-                                                <li><strong>1. Information We Collect:</strong> We may collect basic information such as name, email, and usage data.</li>
-                                                <li><strong>2. How We Use Information:</strong> To provide and improve our services, and to ensure platform safety.</li>
-                                                <li><strong>3. No Guarantee of Security:</strong> While we take reasonable measures, we cannot guarantee complete data security.</li>
-                                                <li><strong>4. Third-Party Sharing:</strong> We do not sell your data but may share it if required by law.</li>
-                                                <li><strong>5. User Responsibility:</strong> Users should not share sensitive personal information with others on the platform.</li>
-                                                <li><strong>6. Consent:</strong> By using the website, you agree to this policy.</li>
-                                            </ul>
-                                        </div>
-
-                                        <div>
-                                            <h4 className="font-bold text-slate-800 text-[12px] mb-1">Disclaimer</h4>
-                                            <p className="mb-2">This platform is provided "as is" without any warranties.</p>
-                                            <ul className="list-disc pl-4 space-y-1">
-                                                <li>We do not guarantee the accuracy, honesty, or intentions of users.</li>
-                                                <li>We are not responsible for any offline meetings or outcomes.</li>
-                                                <li>Users interact at their own risk.</li>
-                                                <li>We are not liable for any harm, loss, fraud, or damages.</li>
-                                            </ul>
-                                            <p className="mt-2 font-semibold">Use this platform responsibly.</p>
-                                        </div>
-
-                                        <div>
-                                            <h4 className="font-bold text-slate-800 text-[12px] mb-1">Safety Notice</h4>
-                                            <ul className="list-disc pl-4 space-y-1 mb-2">
-                                                <li>Always meet in public places.</li>
-                                                <li>Do not share financial or sensitive personal information.</li>
-                                                <li>Report suspicious users immediately.</li>
-                                            </ul>
-                                            <p className="font-semibold text-red-500/80">We are not responsible for user behavior or actions.</p>
-                                        </div>
-
-                                        <div>
-                                            <h4 className="font-bold text-slate-800 text-[12px] mb-1">Community Guidelines</h4>
-                                            <ul className="list-disc pl-4 space-y-1 mb-2">
-                                                <li>Be respectful and honest.</li>
-                                                <li>No harassment, hate speech, or abuse.</li>
-                                                <li>No scams or fake profiles.</li>
-                                                <li>No illegal activities.</li>
-                                            </ul>
-                                            <p className="font-semibold text-red-500/80">Violation may result in account suspension.</p>
-                                        </div>
+                                    <div className="bg-white/60 border border-slate-200 rounded-xl p-4 text-[12px] text-slate-600 space-y-2">
+                                        <p className="font-bold text-slate-800">Before you join</p>
+                                        <ul className="list-disc pl-4 space-y-1">
+                                            <li>Glysmork is for adults <strong>18+</strong> only.</li>
+                                            <li>We don&apos;t run background checks. Be careful what you share.</li>
+                                            <li>Harassment, nudity, scams and fake profiles get you banned.</li>
+                                        </ul>
+                                        <p className="pt-1">
+                                            Read the <a href="/terms" target="_blank" className="underline font-semibold text-slate-800">Terms</a>, <a href="/privacy" target="_blank" className="underline font-semibold text-slate-800">Privacy Policy</a> and <a href="/community-guidelines" target="_blank" className="underline font-semibold text-slate-800">Community Guidelines</a>.
+                                        </p>
                                     </div>
                                     
                                     <label className="flex items-start gap-3 cursor-pointer group mb-2">
@@ -273,7 +238,7 @@ export default function SignUp() {
                                             <CheckCircle className="absolute w-3 h-3 text-white opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity" strokeWidth={3} />
                                         </div>
                                         <span className="text-[12px] text-slate-600 font-medium leading-tight group-hover:text-slate-800 transition-colors">
-                                            I have read and agree to the Terms of Service, Privacy Policy, Disclaimer, Safety Notice, and Community Guidelines.
+                                            I am <strong>18 or older</strong>, and I agree to the Terms of Service, Privacy Policy and Community Guidelines.
                                         </span>
                                     </label>
                                 </div>
@@ -345,8 +310,8 @@ export default function SignUp() {
                                 )}
 
                                 <div className="pt-4 text-center">
-                                    <p className="text-[12px] text-slate-400 font-medium">
-                                        By signing up, you agree to our terms of verified discovery.
+                                    <p className="text-[12px] text-slate-500 font-medium">
+                                        You can delete your account and data at any time from your profile.
                                     </p>
                                 </div>
                             </motion.div>
@@ -427,22 +392,27 @@ export default function SignUp() {
                                         </div>
                                     </div>
 
-                                    {/* Compliance Section */}
-                                    <div className="bg-slate-50/50 rounded-2xl p-6 border border-slate-100 flex items-start gap-4">
-                                        <input
-                                            type="checkbox"
-                                            required
-                                            className="mt-1 w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500 cursor-pointer"
-                                        />
-                                        <div className="space-y-1">
-                                            <div className="flex items-center gap-2">
-                                                <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-                                                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Safety Agreement</span>
-                                            </div>
-                                            <p className="text-[11px] leading-relaxed text-slate-500 font-medium font-sans">
-                                                I agree to use Glysmork for high-trust connections only. I will not engage in harassment or broadcast explicit content.
-                                            </p>
+                                    {/* Consent (DPDP Act notice + separate consents) */}
+                                    <div className="bg-slate-50/50 rounded-2xl p-5 border border-slate-100 space-y-4">
+                                        <div className="flex items-center gap-2">
+                                            <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+                                            <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Your consent</span>
                                         </div>
+                                        <p className="text-[11px] leading-relaxed text-slate-500">
+                                            We use your age, gender, profile, quiz answers and searches to match you with people, and your chats to keep the community safe. You can withdraw consent at any time by deleting your account. Full details: <a href="/privacy" target="_blank" className="underline">Privacy Policy</a>.
+                                        </p>
+                                        <label className="flex items-start gap-3 cursor-pointer">
+                                            <input type="checkbox" required checked={confirmedAdult} onChange={(e) => setConfirmedAdult(e.target.checked)} className="mt-0.5 w-4 h-4 rounded border-slate-300 cursor-pointer shrink-0" />
+                                            <span className="text-[12px] leading-relaxed text-slate-600">I confirm I am <strong>18 or older</strong> and the age I entered is true.</span>
+                                        </label>
+                                        <label className="flex items-start gap-3 cursor-pointer">
+                                            <input type="checkbox" required checked={consentAi} onChange={(e) => setConsentAi(e.target.checked)} className="mt-0.5 w-4 h-4 rounded border-slate-300 cursor-pointer shrink-0" />
+                                            <span className="text-[12px] leading-relaxed text-slate-600">I agree that my quiz answers and searches are processed by AI services (Groq and Google Gemini), which may be outside India, to build my match profile. Matching cannot work without this.</span>
+                                        </label>
+                                        <label className="flex items-start gap-3 cursor-pointer">
+                                            <input type="checkbox" required checked={agreedSafety} onChange={(e) => setAgreedSafety(e.target.checked)} className="mt-0.5 w-4 h-4 rounded border-slate-300 cursor-pointer shrink-0" />
+                                            <span className="text-[12px] leading-relaxed text-slate-600">I will follow the <a href="/community-guidelines" target="_blank" className="underline">Community Guidelines</a>: no harassment, nudity, scams or fake profiles.</span>
+                                        </label>
                                     </div>
 
                                     {/* Submit Button */}

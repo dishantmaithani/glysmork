@@ -14,6 +14,9 @@ Rules:
                                                    frontend builds it). Missing room/members
                                                    are created/repaired for the two users.
 Everything else is denied.
+
+Blocking: if either person in a room has blocked the other, the room is closed to both
+of them (no reading, sending, or live socket). Group rooms are not affected.
 """
 import json
 
@@ -65,6 +68,16 @@ def _session_participant_ids(session_id):
     return set()
 
 
+def _blocked_between(user, other_ids):
+    """True if `user` has blocked, or been blocked by, any of the users in `other_ids`."""
+    other_ids = {int(i) for i in other_ids if str(i).isdigit() and int(i) != user.id}
+    if not other_ids:
+        return False
+    from users.models import Block
+    return Block.objects.filter(blocker=user, blocked_user_id__in=other_ids).exists() or \
+        Block.objects.filter(blocker_id__in=other_ids, blocked_user=user).exists()
+
+
 def get_accessible_room(user, room_name, create_direct=False):
     """
     Returns (allowed: bool, room: Room | None).
@@ -77,17 +90,25 @@ def get_accessible_room(user, room_name, create_direct=False):
     room = Room.objects.filter(name=room_name).order_by('id').first()
 
     if room is not None and room.users.filter(id=user.id).exists():
+        members = list(room.users.values_list('id', flat=True))
+        if len(members) <= 2 and _blocked_between(user, members):
+            return False, None
         return True, room
 
     if room_name.startswith('session_'):
         session_id = room_name[len('session_'):]
-        if str(user.id) in _session_participant_ids(session_id):
+        participants = _session_participant_ids(session_id)
+        if str(user.id) in participants:
+            if _blocked_between(user, participants):
+                return False, None
             return True, room
         return False, None
 
     if room_name.startswith('direct_'):
         peer = direct_room_peer(room_name, user)
         if peer is None:
+            return False, None
+        if _blocked_between(user, [peer.id]):
             return False, None
         if room is None and create_direct:
             room = Room.objects.create(name=room_name)

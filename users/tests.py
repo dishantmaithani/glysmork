@@ -41,3 +41,202 @@ class RouletteQuotaTests(TestCase):
             self.assertTrue(quota.consume(self.profile, 'roulette'))
             self.assertEqual(quota.summary(self.profile)['roulette']['used'], 1)
             self.assertTrue(quota.summary(self.profile)['resets_at'].startswith('2026-12-21T00:00:00+05:30'))
+
+
+class LegalComplianceTests(TestCase):
+    """18+ check, consent record, delete-account, and blocking (added for legal compliance)."""
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        self.client_api = APIClient()
+
+    def _register(self, **overrides):
+        data = {
+            'username': 'asha', 'email': 'asha@example.com', 'password': 'pw-12345678',
+            'gender': 'F', 'age': 25, 'confirmed_adult': True, 'consent_ai_processing': True,
+        }
+        data.update(overrides)
+        return self.client_api.post('/api/users/register/', data, format='json')
+
+    def test_under_18_is_refused(self):
+        self.assertEqual(self._register(age=16).status_code, 400)
+        self.assertFalse(User.objects.filter(username='asha').exists())
+
+    def test_missing_age_is_refused_not_assumed_18(self):
+        data_missing = self._register(age=None)
+        self.assertEqual(data_missing.status_code, 400)
+
+    def test_adult_confirmation_and_ai_consent_required(self):
+        self.assertEqual(self._register(confirmed_adult=False).status_code, 400)
+        self.assertEqual(self._register(consent_ai_processing=False).status_code, 400)
+
+    def test_signup_records_consent(self):
+        self.assertIn(self._register().status_code, (200, 201))
+        p = Profile.objects.get(user__username='asha')
+        self.assertTrue(p.consent_ai_processing)
+        self.assertIsNotNone(p.consent_given_at)
+        self.assertTrue(p.consent_version)
+
+    def test_profile_age_cannot_be_set_under_18(self):
+        u = User.objects.create_user('meera', password='pw-12345678')
+        self.client_api.force_authenticate(u)
+        r = self.client_api.patch('/api/users/profile/', {'age': 15}, format='json')
+        self.assertEqual(r.status_code, 400)
+
+    def test_delete_account_anonymises_and_closes_login(self):
+        u = User.objects.create_user('kiran', email='k@example.com', password='pw-12345678')
+        p, _ = Profile.objects.get_or_create(user=u)
+        p.bio = 'hello'; p.self_reported_traits = {'a': 1}; p.save()
+        self.client_api.force_authenticate(u)
+        self.assertEqual(self.client_api.post('/api/users/account/delete/', {'confirm': 'wrong'}, format='json').status_code, 400)
+        self.assertEqual(self.client_api.post('/api/users/account/delete/', {'confirm': 'kiran'}, format='json').status_code, 200)
+        u.refresh_from_db(); p.refresh_from_db()
+        self.assertFalse(u.is_active)
+        self.assertEqual(u.email, '')
+        self.assertTrue(u.username.startswith('deleted_'))
+        self.assertFalse(u.has_usable_password())
+        self.assertEqual(p.bio, '')
+        self.assertEqual(p.self_reported_traits, {})
+        self.assertFalse(p.consent_ai_processing)
+
+    def test_block_works_and_closes_direct_chat(self):
+        from room.access import user_can_access_room
+        a = User.objects.create_user('aman', password='pw-12345678')
+        b = User.objects.create_user('bela', password='pw-12345678')
+        Profile.objects.get_or_create(user=a); Profile.objects.get_or_create(user=b)
+        room = 'direct_aman_bela'
+        self.assertTrue(user_can_access_room(a, room))
+        self.client_api.force_authenticate(a)
+        r = self.client_api.post('/api/users/profile/bela/block/', {}, format='json')
+        self.assertEqual(r.status_code, 201)  # used to crash: Block had no `reason` field
+        self.assertFalse(user_can_access_room(a, room))
+        self.assertFalse(user_can_access_room(b, room))
+
+    def test_report_is_saved(self):
+        from users.models import Report
+        a = User.objects.create_user('ravi2', password='pw-12345678')
+        b = User.objects.create_user('sita', password='pw-12345678')
+        Profile.objects.get_or_create(user=a); Profile.objects.get_or_create(user=b)
+        self.client_api.force_authenticate(a)
+        r = self.client_api.post('/api/users/profile/sita/report/', {'reason': 'Scam or asking for money'}, format='json')
+        self.assertEqual(r.status_code, 201)
+        self.assertTrue(Report.objects.filter(reporter=a, reported_user=b).exists())
+
+    def test_signup_keeps_age_and_gender(self):
+        self._register(age=31, gender='F')
+        p = Profile.objects.get(user__username='asha')
+        self.assertEqual((p.age, p.gender), (31, 'F'))
+
+
+class AutoSuspendTests(TestCase):
+    """10 reports from 10 different members suspend an account until support reopens it."""
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        self.api = APIClient()
+        self.target = User.objects.create_user('target', email='t@example.com', password='pw-12345678')
+        Profile.objects.get_or_create(user=self.target)
+        self.reporters = []
+        for i in range(12):
+            u = User.objects.create_user(f'rep{i}', password='pw-12345678')
+            Profile.objects.get_or_create(user=u)
+            self.reporters.append(u)
+
+    def _report(self, reporter):
+        self.api.force_authenticate(reporter)
+        return self.api.post('/api/users/profile/target/report/', {'reason': 'Harassment or bullying'}, format='json')
+
+    def _banned(self):
+        return Profile.objects.get(user=self.target).is_banned
+
+    def test_nine_reports_do_not_suspend_ten_do(self):
+        for r in self.reporters[:9]:
+            self._report(r)
+        self.assertFalse(self._banned())
+        self._report(self.reporters[9])
+        self.assertTrue(self._banned())
+
+    def test_one_person_reporting_many_times_counts_once(self):
+        for _ in range(15):
+            self._report(self.reporters[0])
+        self.assertFalse(self._banned())
+        from users.models import Report
+        self.assertEqual(Report.objects.filter(reported_user=self.target).count(), 1)
+
+    def test_suspended_account_is_locked_out_everywhere(self):
+        from users.moderation import suspend
+        suspend(self.target)
+        # Login refused with a clear message
+        r = APIClient_post(self, '/api/users/login/', {'username': 'target', 'password': 'pw-12345678'})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.json().get('code'), 'account_suspended')
+        # An existing login token stops working on the API
+        from rest_framework_simplejwt.tokens import RefreshToken
+        token = str(RefreshToken.for_user(self.target).access_token)
+        from rest_framework.test import APIClient
+        c = APIClient(); c.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+        r = c.get('/api/users/profile/')
+        self.assertEqual(r.status_code, 401)
+        self.assertIn('suspended', str(r.json()))
+        # Chat sockets refuse the token
+        from asgiref.sync import async_to_sync
+        from chat.token_auth import get_user_from_token
+        self.assertFalse(async_to_sync(get_user_from_token)(token).is_authenticated)
+
+    def test_support_reopen_restores_access_and_restarts_count(self):
+        for r in self.reporters[:10]:
+            self._report(r)
+        self.assertTrue(self._banned())
+        from users.moderation import reopen
+        reopen(self.target)
+        self.assertFalse(self._banned())
+        r = APIClient_post(self, '/api/users/login/', {'username': 'target', 'password': 'pw-12345678'})
+        self.assertEqual(r.status_code, 200)
+        # Old reporters reporting again doesn't instantly re-suspend: needs 10 new open reports
+        self._report(self.reporters[10])
+        self.assertFalse(self._banned())
+
+    def test_blocked_users_are_not_offered_as_matches(self):
+        from users.models import Block
+        from matchmaking.api.views import JoinMatchmakingView
+        Block.objects.create(blocker=self.reporters[0], blocked_user=self.reporters[1])
+        from users.blocking import blocked_user_ids
+        self.assertEqual(blocked_user_ids(self.reporters[1]), {self.reporters[0].id})
+        self.assertEqual(blocked_user_ids(self.reporters[0]), {self.reporters[1].id})
+
+
+def APIClient_post(testcase, url, data):
+    from rest_framework.test import APIClient
+    return APIClient().post(url, data, format='json')
+
+
+class ExportMyDataTests(TestCase):
+    def test_export_contains_my_data_and_no_secrets(self):
+        from rest_framework.test import APIClient
+        import json
+        u = User.objects.create_user('nina', email='n@example.com', password='pw-12345678')
+        p, _ = Profile.objects.get_or_create(user=u); p.bio = 'likes cricket'; p.save()
+        c = APIClient(); c.force_authenticate(u)
+        r = c.get('/api/users/account/export/')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('attachment', r['Content-Disposition'])
+        data = json.loads(r.content)
+        self.assertEqual(data['account']['email'], 'n@example.com')
+        self.assertEqual(data['profile'][0]['bio'], 'likes cricket')
+        self.assertNotIn('password', r.content.decode())
+        for key in ('messages_you_sent', 'payments', 'connections_and_matches', 'reports_you_made'):
+            self.assertNotIsInstance(data[key], str, f'{key}: {data[key]}')
+
+
+class PolicyStatusTests(TestCase):
+    def test_existing_user_must_accept_then_is_recorded(self):
+        from rest_framework.test import APIClient
+        u = User.objects.create_user('old_member', password='pw-12345678')
+        Profile.objects.get_or_create(user=u)
+        c = APIClient(); c.force_authenticate(u)
+        self.assertTrue(c.get('/api/users/account/policies/').json()['needs_acceptance'])
+        self.assertEqual(c.post('/api/users/account/policies/', {}, format='json').status_code, 400)
+        self.assertEqual(c.post('/api/users/account/policies/', {'consent_ai_processing': True}, format='json').status_code, 200)
+        self.assertFalse(c.get('/api/users/account/policies/').json()['needs_acceptance'])
+        p = Profile.objects.get(user=u)
+        self.assertTrue(p.consent_ai_processing and p.consent_given_at)

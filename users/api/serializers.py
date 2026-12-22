@@ -2,6 +2,23 @@ from rest_framework import serializers
 from users.models import Profile, Report
 from django.contrib.auth.models import User
 
+MIN_AGE = 18
+# Bump this whenever the Privacy Policy changes in a way that needs fresh consent.
+CONSENT_VERSION = '2026-12-21'
+
+
+def adult_age_error(age):
+    """Return an error message if `age` is missing, not a number, or under 18; else None."""
+    try:
+        age = int(age)
+    except (TypeError, ValueError):
+        return "Please enter your age."
+    if age < MIN_AGE:
+        return "You must be 18 or older to use Glysmork."
+    if age > 120:
+        return "Please enter a valid age."
+    return None
+
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
@@ -28,6 +45,7 @@ class ProfileSerializer(serializers.ModelSerializer):
             'subscription_tier', 'is_premium', 'subscription_expiry',
             'daily_ai_llm_searches', 'daily_standard_searches', 'daily_roulette_searches',
             'is_online', 'quota',
+            'consent_given_at', 'consent_version', 'consent_ai_processing',
         ]
         # SECURITY: anything that is paid for, earned, or computed by the server must be read-only.
         # Previously subscription_tier / subscription_expiry / quotas were writable via PATCH = free premium.
@@ -37,6 +55,7 @@ class ProfileSerializer(serializers.ModelSerializer):
             'subscription_tier', 'is_premium', 'subscription_expiry',
             'daily_ai_llm_searches', 'daily_standard_searches', 'daily_roulette_searches',
             'current_intent', 'persona_image_url',
+            'consent_given_at', 'consent_version',
         ]
 
     # Fields that must never be shown to anyone except the profile owner.
@@ -45,6 +64,7 @@ class ProfileSerializer(serializers.ModelSerializer):
         'daily_ai_llm_searches', 'daily_standard_searches', 'daily_roulette_searches',
         'diamonds', 'current_intent', 'hidden_data_fields', 'connection_preferences',
         'self_reported_traits', 'quota',
+        'consent_given_at', 'consent_version', 'consent_ai_processing',
     )
 
     def get_quota(self, instance):
@@ -62,6 +82,20 @@ class ProfileSerializer(serializers.ModelSerializer):
         except Exception:
             pass
         return f'https://api.dicebear.com/7.x/adventurer/png?seed={instance.user.username}&size=200'
+
+    def update(self, instance, validated_data):
+        # Ticking the AI-consent box during sign-up stamps when and to which policy version.
+        if validated_data.get('consent_ai_processing') and not instance.consent_ai_processing:
+            from django.utils import timezone
+            instance.consent_given_at = timezone.now()
+            instance.consent_version = CONSENT_VERSION
+        return super().update(instance, validated_data)
+
+    def validate_age(self, value):
+        error = adult_age_error(value)
+        if error:
+            raise serializers.ValidationError(error)
+        return value
 
     def validate_image(self, value):
         # SECURITY: same validation/re-encoding as the dedicated upload endpoint.

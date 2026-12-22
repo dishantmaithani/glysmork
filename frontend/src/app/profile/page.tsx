@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { fetchApi, getMediaUrl } from '@/lib/api';
 import Link from 'next/link';
 import Header from '@/components/Header';
+import DeleteAccount from '@/components/DeleteAccount';
 import { ArrowLeft, User, Activity, Edit3, AlertTriangle, ShieldCheck, Upload, CheckCircle, X, Camera } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -516,6 +517,8 @@ export default function ProfilePage() {
                             )}
                         </motion.div>
                     </div>
+
+                    {profileData?.user?.username && <DeleteAccount username={profileData.user.username} />}
 
                 </div>
             </div>

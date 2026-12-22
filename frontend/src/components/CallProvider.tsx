@@ -594,8 +594,30 @@ export default function CallProvider({ children }: { children: React.ReactNode }
     const implRef = useRef({ startCallImpl, acceptCallImpl, declineCallImpl, endCallImpl, toggleMuteImpl });
     implRef.current = { startCallImpl, acceptCallImpl, declineCallImpl, endCallImpl, toggleMuteImpl };
 
-    const startCall = useCallback((t: string, m?: 'audio' | 'video', c?: string, s?: MediaStream) => { implRef.current.startCallImpl(t, m, c, s); }, []);
-    const acceptCall = useCallback((s?: MediaStream) => { implRef.current.acceptCallImpl(s); }, []);
+    // Safety notice before video calls (sextortion by screen recording is the most common
+    // harm on video-chat services in India). Shown before the first video call, then every 30 days.
+    const VIDEO_ACK_KEY = 'glysmork_video_safety_ack';
+    const VIDEO_ACK_DAYS = 30;
+    const [pendingVideo, setPendingVideo] = useState<null | (() => void)>(null);
+    const videoAcked = () => {
+        try {
+            const t = Number(localStorage.getItem(VIDEO_ACK_KEY) || 0);
+            return Date.now() - t < VIDEO_ACK_DAYS * 86400000;
+        } catch { return false; }
+    };
+    const withVideoNotice = (mode: string | undefined, go: () => void) => {
+        if (mode !== 'video' || videoAcked()) { go(); return; }
+        setPendingVideo(() => go);
+    };
+
+    const startCall = useCallback((t: string, m?: 'audio' | 'video', c?: string, s?: MediaStream) => {
+        withVideoNotice(m, () => implRef.current.startCallImpl(t, m, c, s));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+    const acceptCall = useCallback((s?: MediaStream) => {
+        withVideoNotice(incomingCallDataRef.current?.mode, () => implRef.current.acceptCallImpl(s));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
     const declineCall = useCallback(() => implRef.current.declineCallImpl(), []);
     const endCall = useCallback(() => implRef.current.endCallImpl(), []);
     const toggleMute = useCallback(() => implRef.current.toggleMuteImpl(), []);
@@ -609,6 +631,26 @@ export default function CallProvider({ children }: { children: React.ReactNode }
     return (
         <CallContext.Provider value={value}>
             {children}
+            {pendingVideo && (
+                <div role="dialog" aria-modal="true" aria-labelledby="video-safety-title" className="fixed inset-0 z-[10002] flex items-center justify-center bg-black/50 p-4">
+                    <div className="max-w-sm w-full rounded-3xl bg-white p-6 shadow-xl text-slate-700">
+                        <h2 id="video-safety-title" className="text-lg font-bold text-slate-900">Before your video call</h2>
+                        <ul className="mt-3 space-y-2 text-sm list-disc pl-5">
+                            <li>The other person can <strong>record or screenshot</strong> the call on their own device.</li>
+                            <li>Never undress or do anything on camera you wouldn&apos;t want shared.</li>
+                            <li>If anyone threatens to share a video or asks for money, <strong>don&apos;t pay</strong>. End the call, use <strong>Report → Blackmail</strong>, and call the cyber crime helpline <strong>1930</strong>.</li>
+                        </ul>
+                        <div className="mt-5 flex gap-2">
+                            <button
+                                onClick={() => { try { localStorage.setItem(VIDEO_ACK_KEY, String(Date.now())); } catch {} const go = pendingVideo; setPendingVideo(null); go(); }}
+                                className="flex-1 px-4 py-2.5 rounded-full bg-slate-900 text-white text-sm font-semibold"
+                            >I understand, continue</button>
+                            <button onClick={() => setPendingVideo(null)} className="px-4 py-2.5 rounded-full border border-slate-200 text-sm">Cancel</button>
+                        </div>
+                        <a href="/community-guidelines" target="_blank" className="mt-3 block text-xs text-center underline text-slate-500">Safety tips</a>
+                    </div>
+                </div>
+            )}
             {callNotice && (
                 <div role="status" className="fixed top-6 left-1/2 -translate-x-1/2 z-[10001] bg-slate-900 text-white text-sm font-medium px-5 py-3 rounded-full shadow-lg">
                     {callNotice}

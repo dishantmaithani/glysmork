@@ -236,6 +236,10 @@ class JoinMatchmakingView(APIView):
 
         # Only match with users who have been seen in the last 20 seconds
         active_loop = Loop.objects.filter(last_seen__gte=active_threshold)
+
+        # Never pair people who have blocked each other (Roulette included)
+        from users.blocking import blocked_user_ids
+        active_loop = active_loop.exclude(user_id__in=blocked_user_ids(user))
         
         # Prevent re-matches ONLY for discovery/AI search, NOT for random roulette
         if "random opposite gender" not in intent.lower():
@@ -411,6 +415,10 @@ class JoinMatchmakingView(APIView):
             friend_ids.add(u2)
             
         candidates_qs = candidates_qs.exclude(user_id__in=friend_ids)
+
+        # Never show people who have blocked each other
+        from users.blocking import blocked_user_ids
+        candidates_qs = candidates_qs.exclude(user_id__in=blocked_user_ids(user))
 
         # --- PRE-FILTER: who can be found ---
         # "Online now" (is_offline False): ONLY people online right now, as the

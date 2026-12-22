@@ -4,10 +4,11 @@ from rest_framework.views import APIView
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from users.models import Profile, Report
-from .serializers import ProfileSerializer, OnboardingQuizSerializer
+from .serializers import ProfileSerializer, OnboardingQuizSerializer, adult_age_error
 from django.contrib.auth import authenticate, login
 from django.utils import timezone
 from django.db.models import Count
+from django.db.models import F as models_F
 from django.contrib.auth.models import User
 from datetime import timedelta
 import os
@@ -394,6 +395,10 @@ class GoogleLoginView(APIView):
             profile.auth_provider = 'google'
             profile.save()
 
+            from users.moderation import is_suspended, SUSPENDED_MESSAGE, SUSPENDED_CODE
+            if is_suspended(user):
+                return Response({"error": SUSPENDED_MESSAGE, "code": SUSPENDED_CODE}, status=status.HTTP_403_FORBIDDEN)
+
             # Generate tokens
             refresh = RefreshToken.for_user(user)
             
@@ -480,6 +485,10 @@ class FacebookLoginView(APIView):
             profile.auth_provider = 'facebook'
             profile.save()
 
+            from users.moderation import is_suspended, SUSPENDED_MESSAGE, SUSPENDED_CODE
+            if is_suspended(user):
+                return Response({"error": SUSPENDED_MESSAGE, "code": SUSPENDED_CODE}, status=status.HTTP_403_FORBIDDEN)
+
             # Generate tokens
             refresh = RefreshToken.for_user(user)
             
@@ -514,6 +523,9 @@ class LoginView(APIView):
         print(f"DEBUG: LoginView.post - user is {user}")
         
         if user is not None:
+            from users.moderation import is_suspended, SUSPENDED_MESSAGE, SUSPENDED_CODE
+            if is_suspended(user):
+                return Response({"error": SUSPENDED_MESSAGE, "code": SUSPENDED_CODE}, status=status.HTTP_403_FORBIDDEN)
             # We don't really need to login(request, user) if we just use JWT,
             # but keeping it doesn't hurt unless we want statelessness. Let's keep it.
             login(request, user)
@@ -549,6 +561,16 @@ class RegisterView(APIView):
         if not username or not email or not password:
             return Response({"error": "Username, email, and password are required."}, status=status.HTTP_400_BAD_REQUEST)
 
+        # Glysmork is for adults only (Terms of Service, section 3). Check on the server,
+        # not just in the browser, and don't quietly assume 18 when no age is sent.
+        age_error = adult_age_error(age if 'age' in request.data else None)
+        if age_error:
+            return Response({"error": age_error}, status=status.HTTP_400_BAD_REQUEST)
+        if not request.data.get('confirmed_adult'):
+            return Response({"error": "Please confirm that you are 18 or older."}, status=status.HTTP_400_BAD_REQUEST)
+        if not request.data.get('consent_ai_processing'):
+            return Response({"error": "Please agree to AI processing of your answers; matching needs it."}, status=status.HTTP_400_BAD_REQUEST)
+
         if User.objects.filter(username=username).exists():
             return Response({"error": "Username already exists."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -565,12 +587,16 @@ class RegisterView(APIView):
             
             # Update the profile (which is usually auto-created by a Django signal)
             print("DEBUG: RegisterView.post - update profile")
-            profile, created = Profile.objects.get_or_create(user=user)
+            # Use the profile object cached on `user` (created by the post_save signal). A separate
+            # copy from get_or_create() was overwritten moments later when login() saved the user
+            # and the signal re-saved the stale cached copy: age, gender (and consent) were lost.
+            profile = getattr(user, 'profile', None) or Profile.objects.get_or_create(user=user)[0]
             profile.gender = gender
-            try:
-                profile.age = int(age)
-            except ValueError:
-                pass # fallback to default if parsing fails
+            profile.age = int(age)  # already checked by adult_age_error above
+            from .serializers import CONSENT_VERSION
+            profile.consent_given_at = timezone.now()
+            profile.consent_version = CONSENT_VERSION
+            profile.consent_ai_processing = True
             profile.save()
 
             # Automatically log the user in after registration
@@ -864,8 +890,19 @@ class ReportUserView(APIView):
             if target_user == request.user:
                 return Response({"error": "Cannot report yourself."}, status=status.HTTP_400_BAD_REQUEST)
                 
-            reason = request.data.get('reason', 'No reason provided')
+            reason = (request.data.get('reason') or 'No reason provided')[:1000]
+            # One open report per person: pressing Report again only adds the new reason,
+            # so a single member can't push someone toward automatic suspension.
+            existing = Report.objects.filter(reporter=request.user, reported_user=target_user, status='pending').first()
+            if existing:
+                existing.reason = f"{existing.reason}\n---\n{reason}"[:5000]
+                existing.save(update_fields=['reason'])
+                return Response({"message": "Thanks, we've added this to your earlier report."}, status=status.HTTP_200_OK)
             Report.objects.create(reporter=request.user, reported_user=target_user, reason=reason)
+            Profile.objects.filter(user=target_user).update(reports_received=models_F('reports_received') + 1)
+
+            from users.moderation import check_auto_suspend
+            check_auto_suspend(target_user)
             
             from users.trust import apply_trust_event
             apply_trust_event(target_user.id, 'reported', 0, f"Reported by {request.user.username} for {reason}")
@@ -886,8 +923,8 @@ class BlockUserView(APIView):
             if target_user == request.user:
                 return Response({"error": "Cannot block yourself."}, status=status.HTTP_400_BAD_REQUEST)
                 
-            reason = request.data.get('reason', 'No reason provided')
-            Block.objects.get_or_create(blocker=request.user, blocked_user=target_user, defaults={'reason': reason})
+            # The Block model has no `reason` column; passing one made every block request crash.
+            Block.objects.get_or_create(blocker=request.user, blocked_user=target_user)
             
             from users.trust import apply_trust_event
             apply_trust_event(target_user.id, 'blocked', 0, f"Blocked by {request.user.username}")
@@ -954,15 +991,194 @@ class AdminBanUserView(APIView):
         try:
             user = User.objects.get(username=username)
             profile = user.profile
-            profile.is_banned = not profile.is_banned
-            profile.save()
-            
-            # If banned, mark related reports as action_taken
+            from users.moderation import suspend, reopen
             if profile.is_banned:
-                from users.models import Report
-                Report.objects.filter(reported_user=user).update(status='action_taken')
-                
+                reopen(user)   # support reopened the account; report count starts again
+            else:
+                suspend(user)
+            profile.refresh_from_db()
+
             return Response({"message": f"User {username} ban status updated to {profile.is_banned}", "is_banned": profile.is_banned})
         except User.DoesNotExist:
             return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
 
+
+
+class DeleteAccountView(APIView):
+    """
+    Lets a user delete their own account (DPDP Act right to erasure / withdraw consent).
+
+    The account is closed at once and the personal data is wiped. We anonymise rather than
+    hard-delete the User row, because a hard delete would cascade and also erase:
+      * payment records, which must be kept for tax and accounting law, and
+      * pending reports against this user, which would let someone dodge a safety review.
+    The Privacy Policy describes exactly this.
+
+    Body: {"confirm": "<your username>"}
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        if (request.data.get('confirm') or '').strip() != user.username:
+            return Response({"error": "Type your username exactly to confirm."}, status=status.HTTP_400_BAD_REQUEST)
+
+        from django.db import transaction
+        with transaction.atomic():
+            profile = Profile.objects.filter(user=user).first()
+            if profile:
+                if profile.image and not str(profile.image).endswith('default.jpg'):
+                    try:
+                        profile.image.delete(save=False)
+                    except Exception:
+                        pass
+                profile.image = 'default.jpg'
+                profile.bio = ''
+                profile.languages = []
+                profile.psychological_profile = {}
+                profile.self_reported_traits = {}
+                profile.connection_preferences = {}
+                profile.interests = []
+                profile.interests_embedding = []
+                profile.expertise_areas = []
+                profile.expertise_embedding = []
+                profile.conversation_topics = []
+                profile.current_intent = ''
+                profile.persona_image_url = None
+                profile.chat_status_image_url = None
+                profile.fcm_token = None
+                profile.consent_ai_processing = False  # consent withdrawn
+                profile.verification_code = None
+                profile.is_profile_public = False
+                profile.available_for_offline_search = False
+                profile.save()
+
+            # Take the user out of matching queues and saved searches.
+            try:
+                from matchmaking.models import Loop, OfflineSearch
+                Loop.objects.filter(user=user).delete()
+                OfflineSearch.objects.filter(user=user).delete()
+            except Exception:
+                pass
+
+            user.username = f"deleted_{user.id}_{uuid.uuid4().hex[:6]}"
+            user.email = ''
+            user.first_name = ''
+            user.last_name = ''
+            user.set_unusable_password()
+            user.is_active = False  # also makes every existing login token stop working
+            user.save()
+
+        return Response({"message": "Your account has been deleted."}, status=status.HTTP_200_OK)
+
+
+class ExportMyDataView(APIView):
+    """
+    "Download my data" (DPDP Act, 2023, s.11: right to a summary of your personal data).
+    Returns everything we hold about the signed-in user as one JSON file.
+    Other people's private data is left out: for reports and blocks we show only usernames.
+    """
+    permission_classes = [IsAuthenticated]
+
+    SKIP = {'password', 'verification_code', 'fcm_token', 'interests_embedding', 'expertise_embedding'}
+
+    def _rows(self, qs, skip=()):
+        from django.forms.models import model_to_dict
+        rows = []
+        for obj in qs:
+            d = model_to_dict(obj)
+            for f in obj._meta.fields:  # model_to_dict drops non-editable fields like created_at
+                if f.name not in d:
+                    d[f.name] = getattr(obj, f.attname, None)
+            for k in list(d):
+                if k in self.SKIP or k in skip:
+                    d.pop(k)
+                elif hasattr(d[k], 'name') and not isinstance(d[k], (str, int)):
+                    d[k] = str(d[k])  # files and images: just the stored name
+            rows.append(d)
+        return rows
+
+    def get(self, request):
+        import json
+        from django.core.serializers.json import DjangoJSONEncoder
+        from django.http import HttpResponse
+        from django.utils import timezone
+        u = request.user
+        data = {
+            'exported_at': timezone.now(),
+            'about_this_file': 'All personal data Glysmork holds about your account. Questions: see https://www.glysmork.com/privacy',
+            'account': {
+                'username': u.username, 'email': u.email, 'date_joined': u.date_joined, 'last_login': u.last_login,
+            },
+            'profile': self._rows(Profile.objects.filter(user=u), skip=('id', 'user')),
+            'note_on_ai_data': 'Number-based "embeddings" of your interests are left out of this file because they are not readable; they are erased when you delete your account.',
+        }
+
+        def add(key, fn):
+            try:
+                data[key] = fn()
+            except Exception as e:  # one missing app must not break the whole export
+                data[key] = f'unavailable: {e.__class__.__name__}'
+
+        from users.models import Report, Block, TrustEvent
+        add('reports_you_made', lambda: [{'about': r.reported_user.username, 'reason': r.reason, 'status': r.status,
+                                          'created_at': getattr(r, 'created_at', None)} for r in Report.objects.filter(reporter=u).select_related('reported_user')])
+        add('people_you_blocked', lambda: [b.blocked_user.username for b in Block.objects.filter(blocker=u).select_related('blocked_user')])
+        add('trust_score_history', lambda: self._rows(TrustEvent.objects.filter(user=u), skip=('id', 'user')))
+
+        def messages():
+            from room.models import Message
+            return [{'chat': m.room.name, 'text': m.value, 'sent_at': m.date,
+                     'deleted_for_everyone': m.deleted_for_everyone}
+                    for m in Message.objects.filter(user=u).select_related('room').order_by('id')]
+        add('messages_you_sent', messages)
+
+        def payments():
+            from wallet.models import Payment, Subscription
+            return {'payments': self._rows(Payment.objects.filter(user=u), skip=('user',)),
+                    'subscriptions': self._rows(Subscription.objects.filter(user=u), skip=('user',))}
+        add('payments', payments)
+
+        def social():
+            from matchmaking.models import Friendship, MatchHistory, OfflineSearch
+            from django.db.models import Q
+            return {
+                'connections': [{'with': (f.to_user if f.from_user_id == u.id else f.from_user).username, 'status': getattr(f, 'status', None),
+                                 'since': getattr(f, 'created_at', None)}
+                                for f in Friendship.objects.filter(Q(from_user=u) | Q(to_user=u)).select_related('from_user', 'to_user')],
+                'match_history': [{'with': (m.user2 if m.user1_id == u.id else m.user1).username, 'at': getattr(m, 'created_at', None) or getattr(m, 'timestamp', None)}
+                                  for m in MatchHistory.objects.filter(Q(user1=u) | Q(user2=u)).select_related('user1', 'user2')],
+                'saved_searches': self._rows(OfflineSearch.objects.filter(user=u), skip=('user', 'query_embedding', 'embedding')),
+            }
+        add('connections_and_matches', social)
+
+        body = json.dumps(data, cls=DjangoJSONEncoder, indent=2, ensure_ascii=False, default=str)
+        resp = HttpResponse(body, content_type='application/json; charset=utf-8')
+        resp['Content-Disposition'] = f'attachment; filename="glysmork-my-data-{u.username}.json"'
+        return resp
+
+
+class PolicyStatusView(APIView):
+    """
+    GET: has the user accepted the current Terms/Privacy version?
+    POST: record acceptance now (DPDP consent record; IT Rules 3(1)(f) periodic notice of rules).
+    Body for POST: {"consent_ai_processing": true}
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from .serializers import CONSENT_VERSION
+        p = Profile.objects.filter(user=request.user).first()
+        accepted = (p.consent_version if p else '') or ''
+        return Response({'current_version': CONSENT_VERSION, 'accepted_version': accepted,
+                         'needs_acceptance': accepted != CONSENT_VERSION})
+
+    def post(self, request):
+        from .serializers import CONSENT_VERSION
+        from django.utils import timezone
+        if not request.data.get('consent_ai_processing'):
+            return Response({"error": "Matching needs your consent to AI processing. If you don't agree, you can delete your account from your profile."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        Profile.objects.filter(user=request.user).update(
+            consent_given_at=timezone.now(), consent_version=CONSENT_VERSION, consent_ai_processing=True)
+        return Response({'accepted_version': CONSENT_VERSION})

@@ -58,6 +58,14 @@ function LoginContent() {
     }, [router]);
 
 
+    // Shown when an account has been suspended after reports (see users/moderation.py).
+    const SUSPENDED_TEXT = "Your account has been suspended because several members reported it. To ask for it to be reopened, email glysmork@gmail.com from your account's email address.";
+    const [notice, setNotice] = useState('');
+    useEffect(() => {
+        if (new URLSearchParams(window.location.search).get('suspended') === '1') setNotice(SUSPENDED_TEXT);
+    }, []);
+    const isSuspendedError = (error: unknown) => error instanceof Error && error.message.includes('suspended');
+
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
@@ -72,7 +80,8 @@ function LoginContent() {
             window.location.href = '/dashboard';
         } catch (error) {
             console.error(error);
-            alert("Login failed. Please check your credentials.");
+            if (isSuspendedError(error)) setNotice(SUSPENDED_TEXT);
+            else alert("Login failed. Please check your credentials.");
         } finally {
             setIsLoading(false);
         }
@@ -103,7 +112,8 @@ function LoginContent() {
             redirectAfterSocialLogin(data.user);
         } catch (error) {
             console.error(error);
-            alert("Google login failed. Please try again.");
+            if (isSuspendedError(error)) setNotice(SUSPENDED_TEXT);
+            else alert("Google login failed. Please try again.");
         } finally {
             setIsLoading(false);
         }
@@ -122,6 +132,11 @@ function LoginContent() {
                     transition={{ duration: 0.5, ease: "easeOut" }}
                     className="w-full max-w-md p-6 sm:p-10 relative z-20 bg-white/70 border border-white/80 rounded-[32px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.08)]"
                 >
+                    {notice && (
+                        <div role="alert" className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-[13px] leading-relaxed text-rose-800">
+                            {notice}
+                        </div>
+                    )}
                     {/* Branding Header */}
                     <div className="flex flex-col items-center mb-8 mt-2">
                         <div className="flex items-center gap-2 text-[32px] font-bold tracking-tight text-slate-800 mb-2">
