@@ -636,6 +636,7 @@ export default function CallProvider({ children }: { children: React.ReactNode }
                     <div className="max-w-sm w-full rounded-3xl bg-white p-6 shadow-xl text-slate-700">
                         <h2 id="video-safety-title" className="text-lg font-bold text-slate-900">Before your video call</h2>
                         <ul className="mt-3 space-y-2 text-sm list-disc pl-5">
+                            <li><strong>Rules:</strong> no nudity or sexual acts, no harassment, and no one under 18. Breaking them gets you banned.</li>
                             <li>The other person can <strong>record or screenshot</strong> the call on their own device.</li>
                             <li>Never undress or do anything on camera you wouldn&apos;t want shared.</li>
                             <li>If anyone threatens to share a video or asks for money, <strong>don&apos;t pay</strong>. End the call, use <strong>Report → Blackmail</strong>, and call the cyber crime helpline <strong>1930</strong>.</li>
