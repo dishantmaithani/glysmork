@@ -8,7 +8,7 @@ export default function Grievance() {
     return (
         <LegalPage
             title="Grievance Officer"
-            intro={<p>This page is published under Rule 3(2) of the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021, the Digital Personal Data Protection Act, 2023, and the Consumer Protection (E-Commerce) Rules, 2020.</p>}
+            intro={<p>This page is published under Rule 3(2) of the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021, as amended in 2026, the Digital Personal Data Protection Act, 2023, and the Consumer Protection (E-Commerce) Rules, 2020.</p>}
         >
             <Section title="Grievance Officer">
                 <p>
@@ -43,9 +43,10 @@ export default function Grievance() {
             <Section title="How long we take">
                 <List>
                     <li>We acknowledge every complaint within <B>24 hours</B>.</li>
-                    <li>We resolve it within <B>15 days</B> and tell you what we did and why.</li>
-                    <li>Complaints about content that shows a person nude or in a sexual act, or that impersonates someone (including morphed images), are acted on within <B>24 hours</B>.</li>
-                    <li>Requests to remove other unlawful content are acted on within <B>72 hours</B>.</li>
+                    <li>We resolve it within <B>7 days</B> and tell you what we did and why.</li>
+                    <li>Content that shows a person nude or in a sexual act without their consent, or that impersonates someone (including morphed or AI-made &quot;deepfake&quot; images), is removed within <B>2 hours</B> of your complaint.</li>
+                    <li>Complaints asking us to remove other unlawful content are acted on within <B>36 hours</B>.</li>
+                    <li>Lawful removal orders from a court or the government are acted on within <B>3 hours</B>.</li>
                 </List>
             </Section>
 

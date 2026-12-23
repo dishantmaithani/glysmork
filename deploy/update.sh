@@ -34,6 +34,6 @@ sleep 5
 systemctl is-active glysmork-api glysmork-onboarding
 
 echo "== 5/5 Checking the API"
-code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/admin/login/ -H 'Host: api.glysmork.com')
+code=$(curl -s -o /dev/null -w '%{http_code}' https://api.glysmork.com/admin/login/)
 echo "   admin login page: HTTP $code"
 [ "$code" = "200" ] && echo "UPDATE OK" || { echo "UPDATE PROBLEM: check  sudo journalctl -u glysmork-api -n 50"; exit 1; }

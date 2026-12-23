@@ -20,7 +20,7 @@ export const LEGAL = {
     privacyEmail: 'glysmork@gmail.com',
     /** Optional phone number; leave empty to hide */
     phone: '',
-    lastUpdated: 'December 21, 2026',
+    lastUpdated: 'December 23, 2026',
     siteUrl: 'https://www.glysmork.com',
 };
 
