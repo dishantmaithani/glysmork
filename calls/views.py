@@ -39,9 +39,13 @@ def turn_ice_servers(user_id, now=None):
 
 
 class IceServersView(APIView):
-    """GET /api/calls/ice-servers/ -> {"ice_servers": [...], "expires_at": <unix time or null>}"""
+    """GET /api/calls/ice-servers/ -> {"ice_servers": [...], "expires_at": <unix time or null>, "force_relay": bool}"""
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
         servers, expiry = turn_ice_servers(request.user.id)
-        return Response({'ice_servers': servers, 'expires_at': expiry})
+        # TURN_FORCE_RELAY=1 sends every call through our relay so neither person's device
+        # learns the other's IP address (location privacy). Turn it on only after the AWS
+        # firewall allows UDP/TCP 3478 and UDP 49152-49352, or calls will fail to connect.
+        force_relay = os.environ.get('TURN_FORCE_RELAY', '') == '1' and expiry is not None
+        return Response({'ice_servers': servers, 'expires_at': expiry, 'force_relay': force_relay})
