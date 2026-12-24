@@ -41,3 +41,18 @@ class IceServersTests(TestCase):
             'turn:api.glysmork.com:3478?transport=udp',
             'turn:api.glysmork.com:3478?transport=tcp',
         ])
+
+    @mock.patch.dict('os.environ', {'TURN_SECRET': 's3cret', 'TURN_URLS': 'turn:x:3478', 'TURN_FORCE_RELAY': ''})
+    def test_relay_not_forced_by_default(self):
+        self.client.force_authenticate(self.user)
+        self.assertFalse(self.client.get('/api/calls/ice-servers/').json()['force_relay'])
+
+    @mock.patch.dict('os.environ', {'TURN_SECRET': 's3cret', 'TURN_URLS': 'turn:x:3478', 'TURN_FORCE_RELAY': '1'})
+    def test_relay_forced_when_switched_on(self):
+        self.client.force_authenticate(self.user)
+        self.assertTrue(self.client.get('/api/calls/ice-servers/').json()['force_relay'])
+
+    @mock.patch.dict('os.environ', {'TURN_SECRET': '', 'TURN_URLS': '', 'TURN_FORCE_RELAY': '1'})
+    def test_never_forced_without_a_relay(self):
+        self.client.force_authenticate(self.user)
+        self.assertFalse(self.client.get('/api/calls/ice-servers/').json()['force_relay'])

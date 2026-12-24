@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mic, MicOff, PhoneOff, Video, VideoOff, Maximize2, Minimize2 } from 'lucide-react';
 import { useCall } from './CallProvider';
+import InCallReport from './InCallReport';
 
 export default function ActiveCallUI() {
     const { 
@@ -193,6 +194,7 @@ export default function ActiveCallUI() {
                             >
                                 <PhoneOff className="w-5 h-5" />
                             </button>
+                            {callState === 'connected' && <InCallReport username={incomingCallData.caller_username} onDone={endCall} />}
                             {callState === 'connected' && (
                                 <button
                                     onClick={() => setFill(f => !f)}
@@ -212,6 +214,11 @@ export default function ActiveCallUI() {
                                 {isMuted ? <MicOff className="w-7 h-7" /> : <Mic className="w-7 h-7" />}
                             </button>
                             
+                            {callState === 'connected' && (
+                                <div className="[&>button]:bg-slate-500/80 [&>button]:hover:bg-slate-600">
+                                    <InCallReport username={incomingCallData.caller_username} onDone={endCall} />
+                                </div>
+                            )}
                             <button 
                                 onClick={endCall}
                                 className="w-20 h-20 rounded-full bg-rose-500 hover:bg-rose-600 text-white flex items-center justify-center shadow-md transition-all transform hover:scale-105"

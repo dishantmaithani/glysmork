@@ -101,7 +101,7 @@ export default function CallProvider({ children }: { children: React.ReactNode }
     const iceRestarts = useRef(0);
     const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const giveUpTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const iceServersCache = useRef<{ servers: RTCIceServer[]; expiresAt: number } | null>(null);
+    const iceServersCache = useRef<{ servers: RTCIceServer[]; expiresAt: number; forceRelay: boolean } | null>(null);
 
     const [isMuted, setIsMuted] = useState(false);
     const isMutedRef = useRef(false);
@@ -126,19 +126,25 @@ export default function CallProvider({ children }: { children: React.ReactNode }
 
     // STUN + time-limited TURN logins from our API. TURN relays the call through our
     // server when a direct connection is impossible (mobile data, strict NATs).
-    const getIceServers = async (): Promise<RTCIceServer[]> => {
+    // When the server says force_relay, every call goes through our TURN relay so the other
+    // person never sees your IP address (see TURN_FORCE_RELAY in calls/views.py).
+    const getIceConfig = async (): Promise<RTCConfiguration> => {
         const cached = iceServersCache.current;
-        if (cached && Date.now() / 1000 < cached.expiresAt - 300) return cached.servers;
+        if (cached && Date.now() / 1000 < cached.expiresAt - 300) {
+            return { iceServers: cached.servers, iceTransportPolicy: cached.forceRelay ? 'relay' : 'all' };
+        }
         try {
             const data = await fetchApi('/calls/ice-servers/');
             const servers: RTCIceServer[] = data?.ice_servers?.length ? data.ice_servers : FALLBACK_ICE_SERVERS;
+            const forceRelay = !!data?.force_relay && servers.some(sv => JSON.stringify(sv.urls).includes('turn:'));
             iceServersCache.current = {
                 servers,
                 expiresAt: data?.expires_at || Date.now() / 1000 + 300,
+                forceRelay,
             };
-            return servers;
+            return { iceServers: servers, iceTransportPolicy: forceRelay ? 'relay' : 'all' };
         } catch {
-            return FALLBACK_ICE_SERVERS;
+            return { iceServers: FALLBACK_ICE_SERVERS };
         }
     };
 
@@ -286,8 +292,7 @@ export default function CallProvider({ children }: { children: React.ReactNode }
     };
 
     const setupPeerConnection = async () => {
-        const iceServers = await getIceServers();
-        const pc = new RTCPeerConnection({ iceServers });
+        const pc = new RTCPeerConnection(await getIceConfig());
 
         pc.onicecandidate = (event) => {
             if (event.candidate && activeCallId.current) {

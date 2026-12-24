@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Video, VideoOff, Mic, MicOff, PhoneOff, RotateCcw, ArrowLeft, UserPlus, Check } from 'lucide-react';
 import { useCall, getCallMedia } from '@/components/CallProvider';
 import { fetchApi } from '@/lib/api';
+import InCallReport from '@/components/InCallReport';
 
 type Phase = 'searching' | 'connecting' | 'connected' | 'ended';
 
@@ -426,6 +427,9 @@ export default function VideoMatchPage() {
                 >
                     {cameraOn ? <Video className="w-5 h-5" /> : <VideoOff className="w-5 h-5" />}
                 </button>
+
+                {/* Report (ends the call, blocks by default, moves on) */}
+                {phase === 'connected' && <InCallReport username={partnerUsername} onDone={handleNext} />}
 
                 {/* End call */}
                 <button
