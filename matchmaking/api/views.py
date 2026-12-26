@@ -240,6 +240,8 @@ class JoinMatchmakingView(APIView):
         # Never pair people who have blocked each other (Roulette included)
         from users.blocking import blocked_user_ids
         active_loop = active_loop.exclude(user_id__in=blocked_user_ids(user))
+        # People under urgent review (e.g. reported for nudity) are not matched until cleared
+        active_loop = active_loop.exclude(user__profile__under_urgent_review=True)
         
         # Prevent re-matches ONLY for discovery/AI search, NOT for random roulette
         if "random opposite gender" not in intent.lower():
@@ -419,6 +421,7 @@ class JoinMatchmakingView(APIView):
         # Never show people who have blocked each other
         from users.blocking import blocked_user_ids
         candidates_qs = candidates_qs.exclude(user_id__in=blocked_user_ids(user))
+        candidates_qs = candidates_qs.exclude(under_urgent_review=True)
 
         # --- PRE-FILTER: who can be found ---
         # "Online now" (is_offline False): ONLY people online right now, as the

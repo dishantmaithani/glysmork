@@ -240,3 +240,54 @@ class PolicyStatusTests(TestCase):
         self.assertFalse(c.get('/api/users/account/policies/').json()['needs_acceptance'])
         p = Profile.objects.get(user=u)
         self.assertTrue(p.consent_ai_processing and p.consent_given_at)
+
+
+class AuditUrgentFixesTests(TestCase):
+    """Audit A9/F7 (members-only profiles) and D10/D15 (urgent reports)."""
+
+    def setUp(self):
+        from rest_framework.test import APIClient
+        self.api = APIClient()
+        self.a = User.objects.create_user('ravi', password='pw-12345678')
+        self.b = User.objects.create_user('meena', password='pw-12345678')
+        Profile.objects.get_or_create(user=self.a); Profile.objects.get_or_create(user=self.b)
+
+    def test_logged_out_cannot_read_profiles_or_trust(self):
+        self.assertEqual(self.api.get('/api/users/profile/meena/').status_code, 401)
+        self.assertEqual(self.api.get('/api/users/profile/meena/trust/').status_code, 401)
+
+    def test_members_can_read_profiles_but_not_flagged_status(self):
+        self.api.force_authenticate(self.a)
+        self.assertEqual(self.api.get('/api/users/profile/meena/').status_code, 200)
+        self.assertNotIn('flagged', self.api.get('/api/users/profile/meena/trust/').json())
+
+    def test_urgent_report_restricts_hides_photos_and_keeps_evidence(self):
+        from users.models import Report
+        from room.models import Room, Message
+        room = Room.objects.create(name='direct_meena_ravi', slug='direct_meena_ravi') if hasattr(Room, 'slug') else Room.objects.create(name='direct_meena_ravi')
+        room.users.add(self.a, self.b)
+        Message.objects.create(room=room, user=self.b, value='send me money or I share the video')
+        self.api.force_authenticate(self.a)
+        r = self.api.post('/api/users/profile/meena/report/', {'reason': 'Blackmail or threatening to share recording (during a call)'}, format='json')
+        self.assertEqual(r.status_code, 201)
+        rep = Report.objects.get(reporter=self.a, reported_user=self.b)
+        self.assertTrue(rep.is_urgent)
+        self.assertEqual(rep.evidence['messages'][0]['from'], 'meena')
+        p = Profile.objects.get(user=self.b)
+        self.assertTrue(p.under_urgent_review)
+        data = self.api.get('/api/users/profile/meena/').json()
+        self.assertIsNone(data.get('image'))
+        self.assertNotIn('under_urgent_review', data)
+
+    def test_ordinary_report_is_not_urgent(self):
+        from users.models import Report
+        self.api.force_authenticate(self.a)
+        self.api.post('/api/users/profile/meena/report/', {'reason': 'Spam or advertising'}, format='json')
+        self.assertFalse(Report.objects.get(reporter=self.a).is_urgent)
+        self.assertFalse(Profile.objects.get(user=self.b).under_urgent_review)
+
+    def test_clearing_lifts_restriction(self):
+        from users.moderation import restrict_for_urgent_review, clear_urgent_review
+        restrict_for_urgent_review(self.b)
+        clear_urgent_review(self.b)
+        self.assertFalse(Profile.objects.get(user=self.b).under_urgent_review)

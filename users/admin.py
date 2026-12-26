@@ -53,11 +53,23 @@ class ProfileAdmin(admin.ModelAdmin):
 
 @admin.register(Report)
 class ReportAdmin(admin.ModelAdmin):
-    list_display = ['reporter', 'reported_user', 'status', 'timestamp', 'reason_preview']
-    list_filter = ['status', 'timestamp']
+    # Urgent reports (nudity, intimate images, blackmail, possible child) are listed first.
+    # Follow docs/urgent-reports.md: 2 hours for intimate images.
+    list_display = ['is_urgent', 'reporter', 'reported_user', 'status', 'timestamp', 'reason_preview']
+    list_filter = ['is_urgent', 'status', 'timestamp']
+    ordering = ['-is_urgent', 'status', '-timestamp']
     search_fields = ['reporter__username', 'reported_user__username', 'reason']
     list_editable = ['status']
-    actions = ['mark_reviewed', 'mark_action_taken', 'ban_reported_user']
+    readonly_fields = ['evidence']
+    actions = ['mark_reviewed', 'mark_action_taken', 'ban_reported_user', 'clear_urgent_restriction']
+
+    @admin.action(description='Urgent report was wrong: show their photos again and allow matching')
+    def clear_urgent_restriction(self, request, queryset):
+        from users.moderation import clear_urgent_review
+        for report in queryset.select_related('reported_user'):
+            clear_urgent_review(report.reported_user)
+        queryset.update(status='reviewed')
+        self.message_user(request, 'Restriction lifted for the reported people in the selected reports.')
 
     def reason_preview(self, obj):
         return obj.reason[:80] + '...' if len(obj.reason) > 80 else obj.reason
