@@ -65,6 +65,7 @@ class ProfileSerializer(serializers.ModelSerializer):
         'diamonds', 'current_intent', 'hidden_data_fields', 'connection_preferences',
         'self_reported_traits', 'quota',
         'consent_given_at', 'consent_version', 'consent_ai_processing',
+        'under_urgent_review',
     )
 
     def get_quota(self, instance):
@@ -131,6 +132,10 @@ class ProfileSerializer(serializers.ModelSerializer):
                 return {'user': public_user, 'message': 'This profile is private.'}
 
             data['user'] = public_user
+            if getattr(instance, 'under_urgent_review', False):
+                # An urgent report (e.g. nudity) is being reviewed: don't show their photos.
+                for f in ('image', 'fast_avatar', 'persona_image_url'):
+                    data[f] = None
             for field in self.PRIVATE_FIELDS:
                 data.pop(field, None)
 

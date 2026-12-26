@@ -91,12 +91,13 @@ class ProfileDetailView(generics.RetrieveUpdateAPIView):
 
 class PublicProfileView(generics.RetrieveUpdateAPIView):
     """
-    Retrieve any user's profile by username — open to all (read).
+    Retrieve a member's profile by username. Members only: logged-out visitors used to be
+    able to read anyone's age, gender, online status and AI personality profile (audit A9/F7).
     PATCH is allowed only for the owner (enforced in update).
     """
     queryset = Profile.objects.all()
     serializer_class = ProfileSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
     lookup_field = 'user__username'
     lookup_url_kwarg = 'username'
 
@@ -858,8 +859,9 @@ class ImageUploadView(APIView):
 class TrustScoreView(APIView):
     """
     Returns only the user's trust score, tier, and badge visibility status.
+    Members only; whether an account is flagged for moderator review is shown to staff only (audit A9/F7).
     """
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
 
     def get(self, request, username, *args, **kwargs):
         from django.contrib.auth.models import User
@@ -869,12 +871,14 @@ class TrustScoreView(APIView):
             if not profile:
                 return Response({"error": "User profile not found."}, status=status.HTTP_404_NOT_FOUND)
             
-            return Response({
+            data = {
                 "trust_score": profile.trust_score,
                 "trust_tier": profile.trust_tier,
                 "badge_visible": profile.trust_score >= 80,
-                "flagged": profile.flagged_for_review
-            }, status=status.HTTP_200_OK)
+            }
+            if request.user.is_staff:
+                data["flagged"] = profile.flagged_for_review
+            return Response(data, status=status.HTTP_200_OK)
         except User.DoesNotExist:
             return Response({"error": "User not found."}, status=status.HTTP_404_NOT_FOUND)
 
@@ -897,8 +901,13 @@ class ReportUserView(APIView):
             if existing:
                 existing.reason = f"{existing.reason}\n---\n{reason}"[:5000]
                 existing.save(update_fields=['reason'])
+                if not existing.is_urgent:
+                    from users.moderation import handle_new_report
+                    handle_new_report(existing)
                 return Response({"message": "Thanks, we've added this to your earlier report."}, status=status.HTTP_200_OK)
-            Report.objects.create(reporter=request.user, reported_user=target_user, reason=reason)
+            new_report = Report.objects.create(reporter=request.user, reported_user=target_user, reason=reason)
+            from users.moderation import handle_new_report
+            handle_new_report(new_report)
             Profile.objects.filter(user=target_user).update(reports_received=models_F('reports_received') + 1)
 
             from users.moderation import check_auto_suspend

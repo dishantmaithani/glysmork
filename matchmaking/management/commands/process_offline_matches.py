@@ -67,7 +67,7 @@ class Command(BaseCommand):
             from users.blocking import blocked_user_ids
             excluded.update(blocked_user_ids(user))  # never match people who blocked each other
             qs = (Profile.objects.select_related('user')
-                  .filter(is_profile_public=True, is_banned=False, available_for_offline_search=True)
+                  .filter(is_profile_public=True, is_banned=False, available_for_offline_search=True, under_urgent_review=False)
                   .exclude(user_id__in=excluded))
             if search.gender_filter in ('M', 'F', 'O'):
                 qs = qs.filter(gender=search.gender_filter)

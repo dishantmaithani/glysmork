@@ -96,6 +96,8 @@ class Profile(models.Model):
     blocks_received = models.IntegerField(default=0)
     device_fingerprint = models.CharField(max_length=255, blank=True, null=True)
     flagged_for_review = models.BooleanField(default=False)
+    # Set by an urgent report: photos hidden from others and out of matching until a moderator clears it.
+    under_urgent_review = models.BooleanField(default=False)
     trust_last_calculated_at = models.DateTimeField(default=timezone.now)
 
     # Quota & Limits
@@ -182,6 +184,12 @@ class Report(models.Model):
     reason = models.TextField(blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     timestamp = models.DateTimeField(default=timezone.now)
+    # Urgent = nudity / intimate images / blackmail / possible child. Handled first, and the
+    # reported person is restricted at once (see users/moderation.py, docs/urgent-reports.md).
+    is_urgent = models.BooleanField(default=False, db_index=True)
+    # Copy of the chat between the two people when the report was made, kept even if the
+    # messages are later deleted (evidence for police / cybercrime.gov.in).
+    evidence = models.JSONField(null=True, blank=True)
 
     def __str__(self):
         return f"{self.reporter} reported {self.reported_user}"
