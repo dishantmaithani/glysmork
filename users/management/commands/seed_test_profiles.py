@@ -90,7 +90,7 @@ class Command(BaseCommand):
             p.last_seen = timezone.now()
             p.save()
             refresh_profile_embeddings(p)
-            ok = bool(p.interests_embedding)
+            ok = len(p.interests_embedding) > 0
             self.stdout.write(f"  {username}: {'embedded' if ok else 'EMBEDDING FAILED (check GEMINI_API_KEY)'}")
 
         self.stdout.write(self.style.SUCCESS(f"{created} new, {len(PEOPLE) - created} updated test profiles."))

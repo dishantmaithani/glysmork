@@ -17,9 +17,9 @@ from matchmaking.engine import refresh_profile_embeddings, _embedding_is_per_ite
 
 
 def needs_refresh(p):
-    if p.interests and not _embedding_is_per_item(p.interests_embedding):
+    if p.interests and not _embedding_is_per_item(p.interests_embedding, p.interests):
         return True
-    if p.expertise_areas and not _embedding_is_per_item(p.expertise_embedding):
+    if p.expertise_areas and not _embedding_is_per_item(p.expertise_embedding, p.expertise_areas):
         return True
     return False
 

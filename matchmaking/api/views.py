@@ -52,6 +52,19 @@ def get_commonality_reason(p1, p2):
         
     return f"Neural Overlap detected: You both have {', and '.join(reasons)}."
 
+def claim_pair(a, b):
+    """Take both people out of the Roulette queue, together or not at all. When two people pick
+    each other at the same moment (or a third picks one of them), only the first claim wins;
+    before, both went through and the pair ended up in two different rooms."""
+    from django.db import transaction
+    with transaction.atomic():
+        rows = list(Loop.objects.select_for_update().filter(user__in=[a, b]).order_by('user_id'))
+        if len(rows) < 2:
+            return False
+        Loop.objects.filter(pk__in=[r.pk for r in rows]).delete()
+        return True
+
+
 class JoinMatchmakingView(APIView):
     """
     Universal Connection Engine.
@@ -285,11 +298,13 @@ class JoinMatchmakingView(APIView):
                 and speaks_any(me, l.language_filter or [])
             ), None)
 
-            if potential_match:
+            if potential_match and claim_pair(user, potential_match.user):
                 match = potential_match.user
                 custom_reason = "Neural Link: Found in the Roulette matrix."
-                Loop.objects.filter(user__in=[user, match]).delete()
-                MatchHistory.objects.get_or_create(user1=min(user, match, key=lambda u: u.id), user2=max(user, match, key=lambda u: u.id))
+                pair = {'user1': min(user, match, key=lambda u: u.id), 'user2': max(user, match, key=lambda u: u.id)}
+                # (not get_or_create: old double matches left some pairs twice, which made it fail)
+                if not MatchHistory.objects.filter(**pair).exists():
+                    MatchHistory.objects.create(**pair)
 
         else:
             # --- DISCOVERY ---

@@ -120,3 +120,77 @@ class RouletteMutualFilterTests(TestCase):
         b = self._person('bala', 'M', ['en'])
         self._join(a, 'A', ['hi'])              # arun only wants Hindi speakers
         self.assertFalse(self._matched(self._join(b, 'A')))
+
+
+class CompactVectorTests(TestCase):
+    """AI vectors live in their own compact table and are only loaded by the search code."""
+
+    def setUp(self):
+        cache.clear()
+        self.me = _make('vec_me', ['chess'], timezone.now())
+        self.other = _make('vec_other', ['cooking', 'chess'], timezone.now())
+        for u, rows in ((self.me, [[1.0, 0.0, 0.0]]), (self.other, [[0.0, 1.0, 0.0], [0.9, 0.1, 0.0]])):
+            p = u.profile
+            p.interests_embedding = rows
+            p.save(update_fields=['interests_embedding', 'expertise_embedding'])
+
+    def test_saved_and_read_back(self):
+        from users.models import Profile
+        p = Profile.objects.get(user=self.other)
+        self.assertEqual(p.interests_embedding.shape, (2, 3))
+        self.assertAlmostEqual(float(p.interests_embedding[1][0]), 0.9, places=6)
+        self.assertEqual(len(p.expertise_embedding), 0)
+
+    def test_an_ordinary_save_keeps_them_and_clearing_removes_them(self):
+        from users.models import Profile
+        p = Profile.objects.get(user=self.other)
+        p.bio = 'hello'
+        p.save()
+        self.assertEqual(len(Profile.objects.get(pk=p.pk).interests_embedding), 2)
+        p.interests_embedding = []
+        p.save()
+        self.assertEqual(len(Profile.objects.get(pk=p.pk).interests_embedding), 0)
+
+    def test_loading_people_does_not_load_vectors(self):
+        from users.models import Profile
+        from users.vectors import with_vectors
+        with self.assertNumQueries(1):
+            people = list(Profile.objects.order_by('pk'))
+        with self.assertNumQueries(1):      # one query for the whole batch
+            sizes = [len(p.interests_embedding) for p in with_vectors(people)]
+        self.assertEqual(sizes, [1, 2])
+        self.assertTrue(all(p._vectors is None for p in people))   # dropped again
+
+    def test_other_peoples_searches_cost_no_ai_call(self):
+        from matchmaking import engine
+        type(self.other.profile).objects.filter(user=self.other).update(current_intent='someone who likes chess')
+        people = list(type(self.other.profile).objects.filter(user=self.other).select_related('user'))
+        answer = '{"operator":"LEAF","type":"vector_concept","field":"any","value":"chess","sentiment":"like"}'
+        with mock.patch.object(engine, 'groq_generate', return_value=answer) as ai, \
+                mock.patch.object(engine, 'get_embedding', return_value=[1.0, 0.0, 0.0]) as emb:
+            for _ in range(2):
+                found, _ast = engine.run_hybrid_discovery('chess players', people, searcher_profile=self.me.profile)
+        self.assertEqual([m['profile'].user for m in found], [self.other])
+        self.assertEqual(ai.call_count, 1)      # my own sentence, once; remembered the second time
+        texts = [c.args[0] for c in emb.call_args_list]
+        self.assertEqual(len(texts), len(set(texts)))
+
+    def test_a_failed_ai_answer_is_not_remembered(self):
+        from matchmaking import engine
+        with mock.patch.object(engine, 'groq_generate', side_effect=RuntimeError('down')) as ai:
+            engine.parse_intent_to_ast('chess players')
+            engine.parse_intent_to_ast('chess players')
+        self.assertEqual(ai.call_count, 2)
+
+
+class RouletteClaimTests(TestCase):
+    def test_only_one_claim_wins(self):
+        from matchmaking.api.views import claim_pair
+        from matchmaking.models import Loop
+        a, b, c = (_make(n, ['x'], timezone.now()) for n in ('claim_a', 'claim_b', 'claim_c'))
+        for u in (a, b, c):
+            Loop.objects.create(user=u, gender='O')
+        self.assertTrue(claim_pair(a, b))
+        self.assertFalse(claim_pair(b, a))      # the same two, picked from the other side
+        self.assertFalse(claim_pair(c, a))      # a third person: a is gone, c keeps waiting
+        self.assertTrue(Loop.objects.filter(user=c).exists())
