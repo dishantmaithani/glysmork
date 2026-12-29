@@ -32,6 +32,8 @@ class RouletteQuotaTests(TestCase):
     def test_counter_refreshes_at_midnight_india_time(self):
         late_evening = datetime.datetime(2026, 12, 19, 23, 50, tzinfo=IST)
         after_midnight = datetime.datetime(2026, 12, 20, 0, 5, tzinfo=IST)
+        self.profile.last_quota_reset_date = late_evening.date()   # (default is the real today)
+        self.profile.save()
         with mock.patch('django.utils.timezone.now', return_value=late_evening):
             for _ in range(50):
                 quota.consume(self.profile, 'roulette')

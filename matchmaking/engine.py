@@ -1,4 +1,5 @@
 import google.generativeai as genai
+import hashlib
 import json
 import numpy as np
 import os
@@ -6,6 +7,7 @@ import re
 from django.conf import settings
 from dotenv import load_dotenv
 from groq_client import groq_generate
+from users.vectors import to_matrix, with_vectors
 
 load_dotenv()
 
@@ -195,6 +197,33 @@ def cosine_similarity(v1, v2):
         return 0.0
     return float(np.dot(v1, v2) / (v1_norm * v2_norm))
 
+def _remember(kind, text, make, seconds, keep=bool):
+    """AI answers don't change, so all workers share them (Redis). Works without a cache too."""
+    key = f"ai:{kind}:{hashlib.sha256(text.encode()).hexdigest()}"
+    try:
+        from django.core.cache import cache
+        hit = cache.get(key)
+        if hit is not None:
+            return hit
+    except Exception:
+        cache = None
+    value = make()
+    if cache is not None and keep(value):
+        try:
+            cache.set(key, value, seconds)
+        except Exception:
+            pass
+    return value
+
+
+def concept_embedding(text):
+    """Vector for a search phrase as a float32 array (empty if unavailable), remembered for 30 days."""
+    if not text:
+        return np.empty(0, dtype=np.float32)
+    data = _remember('vec', text, lambda: np.asarray(get_embedding(text), dtype=np.float32).tobytes(), 30 * 86400)
+    return np.frombuffer(data, dtype=np.float32)
+
+
 def get_embedding(text):
     """
     Calls Gemini API to get gemini-embedding-001 vector.
@@ -274,16 +303,35 @@ def refresh_profile_embeddings(profile, save=True):
     return profile
 
 
-def _embedding_is_per_item(emb):
-    """True if a stored embedding is already one-vector-per-item (list of lists)."""
-    return bool(emb) and isinstance(emb, list) and isinstance(emb[0], list)
+def _embedding_is_per_item(emb, items=None):
+    """True if a stored embedding is one-vector-per-item. Packed vectors always have rows, so
+    an old blended vector shows up as ONE row for several items."""
+    m = to_matrix(emb)
+    return m is not None and (m.shape[0] > 1 or items is None or len(items) <= 1)
 
 
 # ---------------------------------------------------------------------------
 # AST Parser (LLM-driven)
 # ---------------------------------------------------------------------------
 
-def parse_intent_to_ast(intent_string):
+def parse_intent_to_ast(intent_string, ask_ai=True):
+    """
+    A search sentence as a Boolean AST. The AI reads each sentence once a day at most; the answer
+    is shared by everyone. ask_ai=False uses that answer if there is one, else the rule-based
+    parser: one person's search must never cost AI calls for other people's searches.
+    """
+    if not ask_ai:
+        try:
+            from django.core.cache import cache
+            hit = cache.get(f"ai:ast:{hashlib.sha256(intent_string.encode()).hexdigest()}")
+        except Exception:
+            hit = None
+        return hit or fallback_parse(intent_string)
+    return (_remember('ast', intent_string, lambda: _ai_parse(intent_string), 86400)
+            or fallback_parse(intent_string))
+
+
+def _ai_parse(intent_string):
     """
     Uses Groq LLM to parse a natural language query into a Boolean AST.
     Supported node types: 'AND', 'OR', 'NOT', 'vector_concept', 'exact_match'.
@@ -339,7 +387,7 @@ def parse_intent_to_ast(intent_string):
         return ast
     except Exception as e:
         print(f"AST Parsing Error: {e}")
-        return fallback_parse(intent_string)
+        return None
 
 
 def fallback_parse(intent_string):
@@ -381,16 +429,22 @@ def fallback_parse(intent_string):
 # Recursive AST Evaluator
 # ---------------------------------------------------------------------------
 
-def _vectors(emb):
-    """Yield numpy vectors from a stored embedding (flat list or list of lists)."""
-    if not emb or not isinstance(emb, list):
-        return
-    if isinstance(emb[0], list):
-        for v in emb:
-            if v:
-                yield np.array(v)
-    elif isinstance(emb[0], (int, float)):
-        yield np.array(emb)
+def _similarities(vector, emb):
+    """Cosine similarity of one vector with every stored item vector (array, may be empty)."""
+    m = to_matrix(emb)
+    if m is None or len(vector) != m.shape[1]:
+        return np.empty(0)
+    norms = np.linalg.norm(m, axis=1) * np.linalg.norm(vector)
+    return np.divide(m @ np.asarray(vector, dtype=np.float32), norms, out=np.zeros(len(m), dtype=np.float32), where=norms > 0)
+
+
+def _all_vectors(profile):
+    """Interest and expertise vectors of a profile in one array, or None."""
+    parts = [m for m in (to_matrix(getattr(profile, 'interests_embedding', None)),
+                         to_matrix(getattr(profile, 'expertise_embedding', None))) if m is not None]
+    if not parts:
+        return None
+    return parts[0] if len(parts) == 1 else np.vstack(parts)
 
 
 class MatchEvaluator:
@@ -405,7 +459,7 @@ class MatchEvaluator:
 
     def _get_cached_embedding(self, config_value):
         if config_value not in self.concept_embeddings:
-            self.concept_embeddings[config_value] = get_embedding(config_value)
+            self.concept_embeddings[config_value] = concept_embedding(config_value)
         return self.concept_embeddings[config_value]
 
     def _concept_score(self, value, field, profile, semantic_only=False, cross_field=True):
@@ -438,9 +492,8 @@ class MatchEvaluator:
 
         # 2. Semantic similarity (embeddings), calibrated
         concept_vector = self._get_cached_embedding(val)
-        if not concept_vector:
+        if len(concept_vector) == 0:
             return 0.0
-        c_vec = np.array(concept_vector)
         best = 0.0
         targets = []
         if field in ('interests', 'any'):
@@ -448,8 +501,9 @@ class MatchEvaluator:
         if field in ('expertise', 'any'):
             targets.append(getattr(profile, 'expertise_embedding', None))
         for emb in targets:
-            for v in _vectors(emb):
-                best = max(best, calibrate(cosine_similarity(c_vec, v)))
+            sims = _similarities(concept_vector, emb)
+            if len(sims):
+                best = max(best, calibrate(float(sims.max())))
         if field != 'any':
             # The AI often guesses the wrong field: "angel investor" gets tagged as
             # expertise while the person lists "angel investing" under interests, and
@@ -480,13 +534,13 @@ class MatchEvaluator:
                 return 1.0
 
         concept_vector = self._get_cached_embedding(val)
-        if not concept_vector:
+        if len(concept_vector) == 0:
             return 0.0
-        c_vec = np.array(concept_vector)
         best = 0.0
         for emb in (getattr(profile, 'interests_embedding', None), getattr(profile, 'expertise_embedding', None)):
-            for v in _vectors(emb):
-                best = max(best, cosine_similarity(c_vec, v))
+            sims = _similarities(concept_vector, emb)
+            if len(sims):
+                best = max(best, float(sims.max()))
         # Only the top of the "strongly related" band counts (near-synonyms)
         if SIM_HIGH >= 1.0:
             return 0.0
@@ -630,15 +684,8 @@ def _has_negation(node):
 
 def _extract_profile_vec(profile):
     """Safely extract a numpy vector from a profile's interests_embedding."""
-    emb = getattr(profile, 'interests_embedding', None)
-    if not emb:
-        return None
-    if isinstance(emb, list) and len(emb) > 0:
-        if isinstance(emb[0], list):
-            return np.array(emb[0])
-        elif isinstance(emb[0], (int, float)):
-            return np.array(emb)
-    return None
+    m = to_matrix(getattr(profile, 'interests_embedding', None))
+    return None if m is None else m[0]
 
 
 def run_hybrid_discovery(intent_string, profiles_qs, searcher_profile=None, searcher_ast=None, mutual=True):
@@ -673,7 +720,7 @@ def run_hybrid_discovery(intent_string, profiles_qs, searcher_profile=None, sear
     # Cache candidate ASTs so we don't re-parse the same intent string
     _candidate_ast_cache = {}
 
-    for candidate in profiles_qs:
+    for candidate in with_vectors(profiles_qs):
         # ---------------------------------------------------------------
         # STAGE 1: HARD FILTER EARLY EXIT
         # ---------------------------------------------------------------
@@ -722,7 +769,7 @@ def run_hybrid_discovery(intent_string, profiles_qs, searcher_profile=None, sear
 
             # Parse from cache or fresh
             if cand_intent not in _candidate_ast_cache:
-                _candidate_ast_cache[cand_intent] = parse_intent_to_ast(cand_intent)
+                _candidate_ast_cache[cand_intent] = parse_intent_to_ast(cand_intent, ask_ai=False)
             cand_ast = _candidate_ast_cache[cand_intent]
 
             cand_to_searcher_score, _ = MatchEvaluator().score_profile(cand_ast, searcher_profile)
@@ -795,17 +842,16 @@ def profile_similarity(a, b):
     shared = [x for x in a_items if any(_word_match(x, y) or _word_match(y, x) for y in b_items)]
     shared = list(dict.fromkeys(shared))
 
-    a_vecs = [v for e in (getattr(a, 'interests_embedding', None), getattr(a, 'expertise_embedding', None)) for v in _vectors(e)]
-    b_vecs = [v for e in (getattr(b, 'interests_embedding', None), getattr(b, 'expertise_embedding', None)) for v in _vectors(e)]
+    a_vecs, b_vecs = _all_vectors(a), _all_vectors(b)
     best = 0.0
-    if a_vecs and b_vecs:
+    if a_vecs is not None and b_vecs is not None:
         # For each of A's items, how well B covers it. With one vector per item, taking
         # only the single best pair made anyone sharing ONE interest a 100% match; the
         # average of A's top 3 rewards sharing several things.
-        per_item = sorted((max(calibrate(cosine_similarity(va, vb)) for vb in b_vecs) for va in a_vecs),
-                          reverse=True)
+        per_item = [_similarities(va, b_vecs) for va in a_vecs]
+        per_item = sorted((calibrate(float(x.max())) for x in per_item if len(x)), reverse=True)
         k = min(3, len(per_item))
-        best = sum(per_item[:k]) / k
+        best = sum(per_item[:k]) / k if k else 0.0
     if shared:
         # each literally shared interest is strong evidence
         best = max(best, min(1.0, 0.5 + 0.15 * len(shared)))
@@ -815,7 +861,7 @@ def profile_similarity(a, b):
 def rank_by_profile_similarity(searcher_profile, candidates):
     """Rank candidates by similarity to the searcher's own profile (hard filters applied)."""
     results = []
-    for cand in candidates:
+    for cand in with_vectors(candidates):
         passed, _ = passes_hard_filters(searcher_profile, cand)
         if not passed:
             continue
@@ -859,5 +905,4 @@ def _lang_code(value):
 def has_profile_data(profile):
     """True if the profile has anything Persona Match can compare."""
     return bool(profile.interests or profile.expertise_areas
-                or getattr(profile, 'interests_embedding', None)
-                or getattr(profile, 'expertise_embedding', None))
+                or _all_vectors(profile) is not None)

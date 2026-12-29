@@ -41,9 +41,7 @@ class Profile(models.Model):
     
     # Knowledge & Interest Graph (The AI uses these to match people)
     interests = models.JSONField(default=list, blank=True, help_text="Topics the user is interested in")
-    interests_embedding = models.JSONField(default=list, blank=True, help_text="Mathematical vector embedding of interests")
     expertise_areas = models.JSONField(default=list, blank=True, help_text="Topics the user has deep knowledge in")
-    expertise_embedding = models.JSONField(default=list, blank=True, help_text="Mathematical vector embedding of expertise")
     conversation_topics = models.JSONField(default=list, blank=True, help_text="AI-extracted topics from past conversations")
     current_intent = models.TextField(blank=True, help_text="Freeform: what the user wants to talk about right now")
     
@@ -137,8 +135,50 @@ class Profile(models.Model):
         # Tightened from 5m to 1m for more accurate 'live' feel
         return timezone.now() - self.last_seen < timezone.timedelta(minutes = 1)
 
+    # ---- AI vectors: kept in ProfileVectors, loaded only when used (see users/vectors.py) ----
+    VECTOR_NAMES = ('interests_embedding', 'expertise_embedding')
+    _vectors = None          # loaded or assigned values
+    _vectors_changed = False
+
+    def _load_vectors(self):
+        if self._vectors is None:
+            from users.vectors import unpack
+            v = ProfileVectors.objects.filter(profile_id=self.pk).first() if self.pk else None
+            self._vectors = {'interests_embedding': unpack(v.interests) if v else [],
+                             'expertise_embedding': unpack(v.expertise) if v else []}
+        return self._vectors
+
+    def _set_vectors(self, name, value):
+        self._vectors = {**self._load_vectors(), name: value if value is not None else []}
+        self._vectors_changed = True
+
+    interests_embedding = property(lambda self: self._load_vectors()['interests_embedding'],
+                                   lambda self, v: self._set_vectors('interests_embedding', v))
+    expertise_embedding = property(lambda self: self._load_vectors()['expertise_embedding'],
+                                   lambda self, v: self._set_vectors('expertise_embedding', v))
+
+    def refresh_from_db(self, using=None, fields=None, **kwargs):
+        super().refresh_from_db(using=using, fields=fields, **kwargs)
+        if fields is None:      # (Django also calls this to fill in one deferred field)
+            self._vectors, self._vectors_changed = None, False
+
+    def _save_vectors(self):
+        from users.vectors import pack
+        ProfileVectors.objects.update_or_create(profile=self, defaults={
+            'interests': pack(self._vectors['interests_embedding']),
+            'expertise': pack(self._vectors['expertise_embedding'])})
+        self._vectors_changed = False
+
     def save(self, *args, **kwargs):
-        super().save(*args, **kwargs)
+        fields = kwargs.get('update_fields')
+        if fields is not None:
+            kwargs['update_fields'] = [f for f in fields if f not in self.VECTOR_NAMES]
+        if fields is None or kwargs['update_fields']:
+            super().save(*args, **kwargs)
+        if self._vectors_changed and (fields is None or set(fields) & set(self.VECTOR_NAMES)):
+            self._save_vectors()
+        if fields is not None and 'image' not in fields:
+            return   # the picture didn't change: don't open the file on every small update
 
         try:
             img = Image.open(self.image.path)
@@ -154,6 +194,14 @@ class Profile(models.Model):
                 img.save(self.image.path, **save_kwargs)
         except Exception:
             pass
+
+class ProfileVectors(models.Model):
+    """One profile's AI vectors, packed (see users/vectors.py). A separate table, so nothing
+    loads them by accident."""
+    profile = models.OneToOneField(Profile, on_delete=models.CASCADE, primary_key=True, related_name='vectors')
+    interests = models.BinaryField(default=bytes, blank=True)
+    expertise = models.BinaryField(default=bytes, blank=True)
+
 
 class Subscription(models.Model):
     PLAN_CHOICES = [
