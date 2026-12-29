@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Outfit, Inter } from "next/font/google";
 import "./globals.css";
 
@@ -21,6 +21,7 @@ export const metadata: Metadata = {
   title: "Glysmork — Find Exactly Who You Need",
   description: "The Universal Connection Engine. Describe the person you need, and our AI finds them from the community. Not dating. Not random. Precise.",
   applicationName: "Glysmork",
+  appleWebApp: { capable: true, title: "Glysmork", statusBarStyle: "default" },
   keywords: ["Glysmork", "networking", "make friends online", "AI networking", "meet people", "professional networking India"],
   alternates: { canonical: "/" },
   robots: { index: true, follow: true },
@@ -45,6 +46,12 @@ export const metadata: Metadata = {
     : undefined,
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#FFFFFF",
+};
+
 import { ThemeProvider } from "@/components/ThemeProvider";
 import NotificationProvider from "@/components/NotificationProvider";
 import CallProvider from "@/components/CallProvider";
@@ -53,6 +60,7 @@ import ActiveCallUI from "@/components/ActiveCallUI";
 import RouteChangeDispatcher from "@/components/RouteChangeDispatcher";
 import SiteFooter from "@/components/SiteFooter";
 import UserSync from "@/components/UserSync";
+import ServiceWorker from "@/components/ServiceWorker";
 
 export default function RootLayout({
   children,
@@ -75,6 +83,7 @@ export default function RootLayout({
           <NotificationProvider>
             <RouteChangeDispatcher />
             <UserSync />
+            <ServiceWorker />
             <CallProvider>
               <div className="flex flex-col min-h-screen">
                 <main className="flex-1 flex flex-col">
