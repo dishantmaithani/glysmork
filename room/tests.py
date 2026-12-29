@@ -59,3 +59,14 @@ class RouletteChatDeletionTests(TestCase):
         self.assertEqual(res.status_code, 200)
         # the Roulette chat between the same people is untouched by closing another room
         self.assertEqual(len(self._stored()), 2)
+
+
+class LiveConnectionTimeoutTests(TestCase):
+    def test_redis_read_timeout_is_longer_than_the_wait_for_messages(self):
+        from channels_redis.core import RedisChannelLayer
+        from django.conf import settings
+        layer = settings.CHANNEL_LAYERS['default']
+        if 'redis' not in layer['BACKEND']:
+            self.skipTest('no Redis here')
+        for host in layer['CONFIG']['hosts']:
+            self.assertGreater(host['socket_timeout'], RedisChannelLayer.brpop_timeout)

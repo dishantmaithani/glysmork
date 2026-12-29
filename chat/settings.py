@@ -201,7 +201,9 @@ if USE_REDIS and REDIS_URL:
         'default': {
             'BACKEND': 'channels_redis.core.RedisChannelLayer',
             'CONFIG': {
-                'hosts': [REDIS_URL],
+                # A quiet live connection waits 5 s at a time for messages. redis-py 8 also gives
+                # up reading after 5 s by default, so it cut every quiet connection first.
+                'hosts': [{'address': REDIS_URL, 'socket_timeout': 30}],
             },
         },
     }
