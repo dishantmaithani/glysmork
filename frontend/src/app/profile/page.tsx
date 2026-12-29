@@ -518,7 +518,11 @@ export default function ProfilePage() {
                         </motion.div>
                     </div>
 
-                    {profileData?.user?.username && <DeleteAccount username={profileData.user.username} />}
+                    {profileData?.user?.username && (
+                        <div className="lg:col-span-8 lg:col-start-5 min-w-0 flex flex-col gap-6">
+                            <DeleteAccount username={profileData.user.username} />
+                        </div>
+                    )}
 
                 </div>
             </div>
