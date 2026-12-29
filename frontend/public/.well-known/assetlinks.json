@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.glysmork.app",
+      "sha256_cert_fingerprints": [
+        "23:14:68:24:7C:FE:F4:E5:A8:66:C8:B0:7B:91:54:A3:61:2C:93:B8:A3:4F:1B:6A:8A:35:86:3C:C2:0E:4D:25"
+      ]
+    }
+  }
+]
