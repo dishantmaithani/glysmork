@@ -61,7 +61,7 @@ export default function DeleteAccount({ username }: { username: string }) {
 
     return (
         <>
-        <section className="mt-10 rounded-3xl border border-sand-200 bg-white p-6">
+        <section className="rounded-3xl border border-sand-200 bg-white p-6">
             <h3 className="font-semibold text-slate-900">Your data</h3>
             <p className="text-sm text-slate-600 mt-1">
                 Download a copy of everything Glysmork holds about you: your account, profile, AI summary, messages you sent, connections and payments.
@@ -71,7 +71,7 @@ export default function DeleteAccount({ username }: { username: string }) {
             </button>
             {exportError && <p className="mt-2 text-sm text-rose-600">{exportError}</p>}
         </section>
-        <section className="mt-6 rounded-3xl border border-rose-200 bg-white p-6">
+        <section className="rounded-3xl border border-rose-200 bg-white p-6">
             <h3 className="font-semibold text-slate-900">Delete my account</h3>
             <p className="text-sm text-slate-600 mt-1">
                 This closes your account straight away and erases your profile, photo, quiz answers and AI summary. Messages you already sent stay with the people you sent them to, under an anonymous name. Payment records are kept as tax law requires.{' '}
@@ -84,7 +84,7 @@ export default function DeleteAccount({ username }: { username: string }) {
             ) : (
                 <div className="mt-4 space-y-3 max-w-sm">
                     <label className="block text-sm text-slate-700">
-                        Type <strong>{username}</strong> to confirm. This can&apos;t be undone.
+                        Type <strong>{username}</strong>{' '}to confirm. This can&apos;t be undone.
                         <input
                             value={confirm}
                             onChange={(e) => setConfirm(e.target.value)}
