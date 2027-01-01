@@ -8,6 +8,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from chat.limits import limits as limited_by
+
 STUN_SERVER = {'urls': 'stun:stun.l.google.com:19302'}
 # How long a TURN login stays valid. coturn re-checks it whenever a relayed call refreshes
 # its allocation, so it must outlast a long call; quotas in turnserver.conf limit misuse.
@@ -41,6 +43,7 @@ def turn_ice_servers(user_id, now=None):
 class IceServersView(APIView):
     """GET /api/calls/ice-servers/ -> {"ice_servers": [...], "expires_at": <unix time or null>, "force_relay": bool}"""
     permission_classes = [IsAuthenticated]
+    throttle_classes = limited_by('ice_hour')   # each answer is a 4-hour login to the call relay
 
     def get(self, request):
         servers, expiry = turn_ice_servers(request.user.id)

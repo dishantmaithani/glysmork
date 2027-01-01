@@ -22,6 +22,7 @@ import json
 genai.configure(api_key=os.environ.get("GEMINI_API_KEY", ""))
 
 from room.access import get_accessible_room, user_can_access_room
+from chat.limits import limits as limited_by
 
 
 def _iso_or_none(value):
@@ -198,6 +199,7 @@ class TranscriptDownloadView(APIView):
     Generates a downloadable text transcript of a chat room.
     """
     permission_classes = [IsAuthenticated]
+    throttle_classes = limited_by('transcript_hour')
 
     def get(self, request, room_name):
         try:
@@ -241,6 +243,7 @@ class ChatAnalysisView(APIView):
     Returns immediately.
     """
     permission_classes = [IsAuthenticated]
+    throttle_classes = limited_by('ai_analysis_day')   # each use is a paid AI call
 
     def post(self, request, room_name):
         try:
@@ -430,14 +433,25 @@ class MessageListView(APIView):
         }, status=status.HTTP_200_OK)
 
     def post(self, request, room_name):
+        from chat import limits
+        # The same limits as the live-chat path: a daily number of first messages to new
+        # people, a message length, and a per-minute pace.
+        if (room_name.startswith('direct_') and not Room.objects.filter(name=room_name).exists()
+                and not limits.socket_allow('new_chat', request.user.id)):
+            return Response({"error": "You've started a lot of new chats today. Please try again tomorrow.",
+                             "code": "rate_limited"}, status=status.HTTP_429_TOO_MANY_REQUESTS)
         allowed, room = get_accessible_room(request.user, room_name, create_direct=True)
         if not allowed:
             return Response({"error": "Room not found"}, status=status.HTTP_404_NOT_FOUND)
         requesting_user = request.user
 
         text = request.data.get('text')
-        if not text:
+        if not text or not isinstance(text, str):
             return Response({"error": "Message text is required"}, status=status.HTTP_400_BAD_REQUEST)
+        if len(text) > limits.MAX_TEXT_CHARS:
+            return Response({"error": limits.TOO_LONG}, status=status.HTTP_400_BAD_REQUEST)
+        if not limits.socket_allow('message', request.user.id):
+            return Response({"error": limits.TOO_FAST, "code": "rate_limited"}, status=status.HTTP_429_TOO_MANY_REQUESTS)
 
         # Store a real ISO-8601 UTC timestamp. (Before: "04:52 PM" text in *server* time,
         # which browsers can't parse -> "Invalid Date" in the roulette chat.)

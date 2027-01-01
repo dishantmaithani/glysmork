@@ -21,6 +21,7 @@ genai.configure(api_key=os.environ.get('GEMINI_API_KEY'))
 
 import math
 import re
+from chat.limits import limits as limited_by
 
 # Smart Search: how many profiles are scored per search, and how many results are shown
 MAX_CANDIDATES = int(os.environ.get('SEARCH_MAX_CANDIDATES', 300))
@@ -72,6 +73,7 @@ class JoinMatchmakingView(APIView):
     The AI analyzes all available profiles to find the perfect match.
     This is NOT dating — it's connecting minds based on intent, expertise, interest, and personality.
     """
+    throttle_classes = limited_by('search_burst')   # daily numbers: users/quota.py
     # SECURITY: must be logged in; always acts as the logged-in user (body `username` ignored).
     permission_classes = [IsAuthenticated]
 
@@ -580,6 +582,11 @@ class FriendshipActionView(APIView):
     """
     permission_classes = [IsAuthenticated]
 
+    def get_throttles(self):
+        # Reading your friends list is free; sending requests is limited (no mass friend-spam).
+        acting = self.request.method == 'POST'
+        return [t() for t in (limited_by('friend', 'friend_day') if acting else limited_by())]
+
     def _resolve_user(self, request):
         return request.user
 
@@ -762,8 +769,11 @@ class FriendshipActionView(APIView):
 class SendChatNotificationView(APIView):
     """Send a notification to a user that someone wants to chat or sent a message.
     SECURITY: the sender is always the logged-in user (the `sender` field is ignored),
-    and the notification text is limited in length."""
+    and the notification text is limited in length.
+    It could be used to push any text to any member, so it is limited per minute and per day
+    and never reaches someone who has blocked the sender (or was blocked by them)."""
     permission_classes = [IsAuthenticated]
+    throttle_classes = limited_by('notify', 'notify_day')
 
     def post(self, request):
         from django.contrib.auth.models import User
@@ -783,6 +793,11 @@ class SendChatNotificationView(APIView):
             receiver = User.objects.get(username=receiver_username)
         except User.DoesNotExist:
             return Response({'error': 'User not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        from users.blocking import blocked_user_ids
+        if receiver.id in blocked_user_ids(sender):
+            # Same reply as success: a blocked person must not learn that they were blocked.
+            return Response({'status': 'sent', 'created': False}, status=status.HTTP_200_OK)
 
         # Create or update single unread notification per (sender, receiver)
         notif, created = ChatNotification.objects.get_or_create(

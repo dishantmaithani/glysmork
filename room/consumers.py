@@ -20,6 +20,7 @@ import os
 from datetime import datetime, timezone as dt_tz
 
 from channels.generic.websocket import AsyncWebsocketConsumer
+from chat import limits
 from asgiref.sync import sync_to_async, async_to_sync
 
 
@@ -172,6 +173,9 @@ def _save_friend_message(sender, room_name, text):
 
     if not room_name.startswith('direct_'):
         return None
+    from room.models import Room
+    if not Room.objects.filter(name=room_name).exists() and not limits.socket_allow('new_chat', sender.id):
+        return None
     allowed, room = get_accessible_room(sender, room_name, create_direct=True)
     if not allowed or room is None:
         return None
@@ -189,6 +193,46 @@ def _save_friend_message(sender, room_name, text):
         'status': msg.status,
         'timestamp': msg.date.strftime('%I:%M %p'),
     }
+
+
+@sync_to_async
+def _blocked_pair(user_id, other_id):
+    """True if either of the two has blocked the other (or `other_id` is not a user id)."""
+    from users.blocking import blocked_user_ids
+    try:
+        return int(other_id) in blocked_user_ids(user_id)
+    except (TypeError, ValueError):
+        return True
+
+
+async def _flooding(consumer, text_data):
+    """True if this live message must be dropped: it is huge, or the connection is hammering
+    the server. A connection that keeps flooding is closed."""
+    flood = getattr(consumer, '_flood', None)
+    if flood is None:
+        flood = consumer._flood = limits.Bucket()
+    too_big = len(text_data or '') > limits.MAX_FRAME_CHARS
+    if not too_big and flood.take():
+        return False
+    if too_big:
+        flood.refused += 1
+    if flood.refused > 500:
+        await consumer.close(code=4008)
+    return True
+
+
+async def _message_refused(consumer, text, client_id=None):
+    """Checks one chat message. Tells the sender and returns True if it is too long or they
+    are sending faster than a person can type."""
+    reason = None
+    if len(text) > limits.MAX_TEXT_CHARS:
+        reason = limits.TOO_LONG
+    elif not await sync_to_async(limits.socket_allow)('message', consumer.user.id):
+        reason = limits.TOO_FAST
+    if reason is None:
+        return False
+    await consumer.send(text_data=json.dumps({'type': 'message_rejected', 'reason': reason, 'client_id': client_id}))
+    return True
 
 
 @sync_to_async
@@ -450,7 +494,9 @@ class NotificationConsumer(AsyncWebsocketConsumer):
     # ── incoming messages ──────────────────────────────────────────────────
 
     async def receive(self, text_data):
-        print("WEBSOCKET MESSAGE RECEIVED:", text_data)
+        # (This used to print every message, private chats included, into the server log.)
+        if await _flooding(self, text_data):
+            return
         try:
             data = json.loads(text_data)
         except json.JSONDecodeError:
@@ -484,12 +530,22 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         # ── chat request flow ─────────────────────────────────────────────
 
         elif msg_type == 'send_chat_request':
-            to_user_id = data.get('to_user_id')
-            if not to_user_id:
+            try:
+                to_user_id = int(data.get('to_user_id'))
+            except (TypeError, ValueError):
+                return
+            if to_user_id == self.user.id:
+                return
+            if not await sync_to_async(limits.socket_allow)('chat_request', self.user.id):
+                await self.send(text_data=json.dumps({
+                    'type': 'chat_request_failed',
+                    'reason': 'Too many chat requests. Please try again later.',
+                }))
                 return
 
             receiver_online = await _cache_get(f'user_online_{to_user_id}')
-            if not receiver_online:
+            # Someone who blocked you (or whom you blocked) looks offline: no request reaches them.
+            if not receiver_online or await _blocked_pair(self.user.id, to_user_id):
                 await self.send(text_data=json.dumps({
                     'type': 'chat_request_failed',
                     'reason': 'User is offline',
@@ -569,8 +625,11 @@ class NotificationConsumer(AsyncWebsocketConsumer):
 
         elif msg_type == 'session_message':
             session_id = data.get('session_id')
-            text = data.get('text', '').strip()
+            text = data.get('text')
+            text = text.strip() if isinstance(text, str) else ''
             if not session_id or not text:
+                return
+            if await _message_refused(self, text, data.get('client_id')):
                 return
 
             raw = await _cache_get(f'session:{session_id}:meta')
@@ -619,8 +678,11 @@ class NotificationConsumer(AsyncWebsocketConsumer):
 
         elif msg_type == 'friend_message':
             conversation_id = data.get('conversation_id')  # e.g. "direct_alice_bob"
-            text = (data.get('text') or '').strip()
+            text = data.get('text')
+            text = text.strip() if isinstance(text, str) else ''
             if not isinstance(conversation_id, str) or not conversation_id or not text:
+                return
+            if await _message_refused(self, text, data.get('client_id')):
                 return
 
             msg_data = await _save_friend_message(self.user, conversation_id, text)
@@ -708,7 +770,7 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         # ── call signalling ────────────────────────────────────────────────
 
         elif msg_type == 'call_offer':
-            print(f"--- WEBRTC [call_offer] RECEIVED from {self.user.username}: {data}")
+            print(f"--- WEBRTC [call_offer] RECEIVED from {self.user.username}")
             to_user_id = data.get('to_user_id')
             to_username = data.get('to_username')
             call_id = data.get('call_id', str(uuid.uuid4()))
@@ -730,6 +792,21 @@ class NotificationConsumer(AsyncWebsocketConsumer):
                 return
             callee = await _get_user_by_id(to_user_id)
             if callee is None:
+                return
+            if not await sync_to_async(limits.socket_allow)('call', self.user.id):
+                await self.send(text_data=json.dumps({
+                    'type': 'call_failed',
+                    'reason': 'Too many calls. Please try again later.',
+                    'call_id': str(call_id),
+                }))
+                return
+            if await _blocked_pair(self.user.id, to_user_id):
+                # Same answer as an offline user: a blocked person can't ring, or learn why.
+                await self.send(text_data=json.dumps({
+                    'type': 'call_failed',
+                    'reason': 'User is offline',
+                    'call_id': str(call_id),
+                }))
                 return
             # Call ids must be UUIDs (CallLog.call_id is a UUIDField), and a client may
             # never reuse/hijack an existing call id.
@@ -809,7 +886,7 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             asyncio.create_task(self._call_timeout(call_id, to_user_id, 30))
 
         elif msg_type == 'call_answer':
-            print(f"--- WEBRTC [call_answer] RECEIVED from {self.user.username}: {data}")
+            print(f"--- WEBRTC [call_answer] RECEIVED from {self.user.username}")
             call_id = data.get('call_id')
             sdp_answer = data.get('sdp_answer')
 
@@ -931,9 +1008,16 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         # ── legacy call signals (kept for backward compatibility) ──────────
 
         elif msg_type == 'initiate_call':
-            target_user_id = data.get('target_user_id')
+            try:
+                target_user_id = int(data.get('target_user_id'))
+            except (TypeError, ValueError):
+                return
             room_id = data.get('room_id')
             mode = data.get('mode', 'video')
+            if (target_user_id == self.user.id
+                    or not await sync_to_async(limits.socket_allow)('call', self.user.id)
+                    or await _blocked_pair(self.user.id, target_user_id)):
+                return
             await self.channel_layer.group_send(
                 f'user_{target_user_id}',
                 {
@@ -1061,6 +1145,15 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             'session_id': event['session_id'],
             'from_username': event['from_username'],
             'from_user_id': event['from_user_id'],
+        }))
+
+    async def user_went_offline(self, event):
+        # Sent to people with a pending chat request from someone who just disconnected.
+        # There was no handler for it, so the RECEIVER's live connection crashed and had to
+        # reconnect every time (and anyone could use that to keep knocking a member offline).
+        await self.send(text_data=json.dumps({
+            'type': 'user_went_offline',
+            'username': event.get('username'),
         }))
 
     async def chat_request_declined(self, event):
@@ -1332,6 +1425,8 @@ class ChatConsumer(AsyncWebsocketConsumer):
     async def receive(self, text_data):
         if not self.room_group_name:
             return
+        if await _flooding(self, text_data):
+            return
         try:
             data = json.loads(text_data)
         except (TypeError, ValueError):
@@ -1345,6 +1440,8 @@ class ChatConsumer(AsyncWebsocketConsumer):
         if message_type == 'chat_message':
             message = data.get('message')
             if not isinstance(message, str) or not message.strip():
+                return
+            if await _message_refused(self, message, data.get('client_id')):
                 return
             username = my_username
 

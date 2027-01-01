@@ -134,6 +134,8 @@ class AutoSuspendTests(TestCase):
     """10 reports from 10 different members suspend an account until support reopens it."""
 
     def setUp(self):
+        from django.core.cache import cache
+        cache.clear()   # limits are counted in the cache; start each test from zero
         from rest_framework.test import APIClient
         self.api = APIClient()
         self.target = User.objects.create_user('target', email='t@example.com', password='pw-12345678')
