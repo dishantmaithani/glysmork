@@ -12,6 +12,7 @@ from onboarding_service.config import DEFAULT_BUCKETS
 from onboarding_service.llm import identify_buckets, get_chat_response, extract_structured_data
 from onboarding_service.pipeline import process_pipeline
 from onboarding_service.auth import current_user_id
+from onboarding_service.ratelimit import limited, check_size
 
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -64,8 +65,9 @@ class ExtractRequest(BaseModel):
 
 @app.post("/onboarding/identify-buckets")
 def api_identify_buckets(req: IdentifyBucketsRequest, db: Session = Depends(get_db),
-                         user_id: int = Depends(current_user_id)):
+                         user_id: int = Depends(limited('buckets', 6, 30))):
     """Part 3 - Bucket Identification"""
+    check_size(req.model_dump() if hasattr(req, 'model_dump') else req.dict())
     existing = db.query(Bucket).all()
     bucket_dicts = [{"name": b.name, "description": b.description, "guidelines": b.guidelines} for b in existing]
     
@@ -103,8 +105,9 @@ MAX_ANSWERS = 6  # the chat ends after this many answers
 
 @app.post("/onboarding/chat")
 def api_chat(req: ChatRequest, db: Session = Depends(get_db),
-             user_id: int = Depends(current_user_id)):
+             user_id: int = Depends(limited('chat', 20, 100))):
     """Part 4 - The Onboarding Conversation"""
+    check_size(req.model_dump() if hasattr(req, 'model_dump') else req.dict())
     
     # Handle the opening question (empty message = user just arrived)
     if not req.message.strip():
@@ -137,8 +140,9 @@ def api_chat(req: ChatRequest, db: Session = Depends(get_db),
 
 @app.post("/onboarding/extract")
 def api_extract(req: ExtractRequest, db: Session = Depends(get_db),
-                user_id: int = Depends(current_user_id)):
+                user_id: int = Depends(limited('extract', 6, 30))):
     """Part 5 & 6 - Structured Extraction and Pipeline"""
+    check_size(req.model_dump() if hasattr(req, 'model_dump') else req.dict())
     req.user_id = user_id  # SECURITY: always the authenticated user
 
     raw_data = extract_structured_data(req.full_conversation_history)

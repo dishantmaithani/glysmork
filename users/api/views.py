@@ -16,6 +16,8 @@ import json
 from dotenv import load_dotenv
 from rest_framework_simplejwt.tokens import RefreshToken
 from groq_client import groq_generate
+from chat import limits
+from chat.limits import limits as limited_by
 from matchmaking.engine import get_embedding
 from google.oauth2 import id_token
 from google.auth.transport import requests as google_requests
@@ -77,6 +79,10 @@ class ProfileDetailView(generics.RetrieveUpdateAPIView):
     serializer_class = ProfileSerializer
     permission_classes = [IsAuthenticated]
 
+    def get_throttles(self):
+        has_photo = self.request.method in ('PUT', 'PATCH') and 'image' in getattr(self.request, 'FILES', {})
+        return [t() for t in (limited_by('upload_hour', 'upload_day') if has_photo else limited_by())]
+
     def get_object(self):
         # We always return the profile of the requesting user for updates
         # Auto-create profile if it doesn't exist (e.g., for terminal-created superusers)
@@ -89,6 +95,13 @@ class ProfileDetailView(generics.RetrieveUpdateAPIView):
         # Grant admin once on the server with:  python manage.py createsuperuser  (or the Django admin).
         return profile
 
+def profile_view_limits(request, username):
+    """Opening OTHER people's profiles is limited per minute, hour and day, so one account
+    can't quietly copy the whole member list. Your own profile is never counted."""
+    own = request.user.is_authenticated and request.user.username == username
+    return limited_by() if own else limited_by('profile_view', 'profile_view_hour', 'profile_view_day')
+
+
 class PublicProfileView(generics.RetrieveUpdateAPIView):
     """
     Retrieve a member's profile by username. Members only: logged-out visitors used to be
@@ -100,6 +113,9 @@ class PublicProfileView(generics.RetrieveUpdateAPIView):
     permission_classes = [IsAuthenticated]
     lookup_field = 'user__username'
     lookup_url_kwarg = 'username'
+
+    def get_throttles(self):
+        return [t() for t in profile_view_limits(self.request, self.kwargs.get('username'))]
 
     def update(self, request, *args, **kwargs):
         # Only allow the owner to update their own profile
@@ -272,11 +288,16 @@ class ImprovementBotView(APIView):
     or achieve a specific goal they describe.
     """
     permission_classes = [IsAuthenticated]
+    throttle_classes = limited_by('ai_bot', 'ai_bot_day')   # each use is a paid AI call
 
     def post(self, request, *args, **kwargs):
         profile = request.user.profile
-        user_message = request.data.get('message', '').strip()
+        # Length limits: the whole text is sent to the AI and paid for by the word.
+        user_message = str(request.data.get('message') or '').strip()[:2000]
         conversation_history = request.data.get('history', [])
+        if not isinstance(conversation_history, list):
+            conversation_history = []
+        conversation_history = [m for m in conversation_history[-10:] if isinstance(m, dict)]
 
         if not user_message:
             return Response(
@@ -298,8 +319,8 @@ class ImprovementBotView(APIView):
         # Format conversation history for multi-turn context
         history_text = ""
         for msg in conversation_history[-10:]:  # Last 10 messages for token efficiency
-            role = msg.get("role", "user")
-            content = msg.get("content", "")
+            role = str(msg.get("role", "user"))[:20]
+            content = str(msg.get("content", ""))[:2000]
             history_text += f"\n{role.upper()}: {content}"
 
         try:
@@ -355,6 +376,7 @@ class GoogleLoginView(APIView):
     """
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = limited_by('login')
 
     def post(self, request):
         token = request.data.get('id_token')
@@ -429,6 +451,7 @@ class FacebookLoginView(APIView):
     Verifies a Facebook access token and returns JWT access/refresh tokens.
     """
     permission_classes = [AllowAny]
+    throttle_classes = limited_by('login')
 
     def post(self, request):
         access_token = request.data.get('access_token')
@@ -514,14 +537,21 @@ class FacebookLoginView(APIView):
 class LoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
-    
+    throttle_classes = limited_by('login')
+
     def post(self, request):
-        print("DEBUG: LoginView.post started")
         username = request.data.get('username')
         password = request.data.get('password')
-        print(f"DEBUG: LoginView.post - authenticating {username}")
+        # Password guessing: after repeated wrong passwords this account name is locked for a while.
+        ip = limits.client_ip(request)
+        if limits.login_blocked(username, ip):
+            return Response({"error": limits.LOCKED_MESSAGE, "code": "login_locked"},
+                            status=status.HTTP_429_TOO_MANY_REQUESTS)
         user = authenticate(request, username=username, password=password)
-        print(f"DEBUG: LoginView.post - user is {user}")
+        if user is None:
+            limits.login_failed(username, ip)
+        else:
+            limits.login_succeeded(username, ip)
         
         if user is not None:
             from users.moderation import is_suspended, SUSPENDED_MESSAGE, SUSPENDED_CODE
@@ -530,9 +560,7 @@ class LoginView(APIView):
             # We don't really need to login(request, user) if we just use JWT,
             # but keeping it doesn't hurt unless we want statelessness. Let's keep it.
             login(request, user)
-            print("DEBUG: LoginView.post - generating tokens")
             refresh = RefreshToken.for_user(user)
-            print("DEBUG: LoginView.post - return success")
             return Response({
                 "message": "Login successful",
                 "refresh": str(refresh),
@@ -548,7 +576,8 @@ class LoginView(APIView):
 class RegisterView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
-    
+    throttle_classes = limited_by('register', 'register_hour')
+
     def post(self, request):
         print("DEBUG: RegisterView.post started")
         from django.contrib.auth.models import User
@@ -571,6 +600,14 @@ class RegisterView(APIView):
             return Response({"error": "Please confirm that you are 18 or older."}, status=status.HTTP_400_BAD_REQUEST)
         if not request.data.get('consent_ai_processing'):
             return Response({"error": "Please agree to AI processing of your answers; matching needs it."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # The password rules in settings were never applied: "1" was accepted as a password.
+        from django.contrib.auth.password_validation import validate_password
+        from django.core.exceptions import ValidationError as PasswordError
+        try:
+            validate_password(str(password), user=User(username=str(username), email=str(email)))
+        except PasswordError as e:
+            return Response({"error": " ".join(e.messages)}, status=status.HTTP_400_BAD_REQUEST)
 
         if User.objects.filter(username=username).exists():
             return Response({"error": "Username already exists."}, status=status.HTTP_400_BAD_REQUEST)
@@ -618,7 +655,8 @@ class RegisterView(APIView):
             }, status=status.HTTP_201_CREATED)
             
         except Exception as e:
-            return Response({"error": f"Registration failed: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            print(f"Registration failed: {e!r}")   # details stay in the server log, not in the reply
+            return Response({"error": "Registration failed. Please try again."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class OnlineCountView(APIView):
@@ -660,6 +698,17 @@ class AnalyticsView(APIView):
     permission_classes = [AllowAny] # Allow all to see the hub metrics
 
     def get(self, request, *args, **kwargs):
+        # This page is open to everyone and reads every profile. Keep one copy for 5 minutes
+        # so it can't be used to keep the database busy.
+        from django.core.cache import cache
+        cached = cache.get('hub_analytics_v1')
+        if cached is not None:
+            return Response(cached)
+        data = self._build()
+        cache.set('hub_analytics_v1', data, 300)
+        return Response(data)
+
+    def _build(self):
         now = timezone.now()
         one_week_ago = now - timedelta(days=7)
         five_minutes_ago = now - timedelta(minutes=5)
@@ -703,14 +752,14 @@ class AnalyticsView(APIView):
                 expertise_counts.update(expertise_list)
         top_expertise = dict(expertise_counts.most_common(10))
 
-        return Response({
+        return {
             "total_users": total_users,
             "active_users": active_users,
             "gender_distribution": gender_stats,
             "growth_trends": growth_stats,
             "top_interests": top_interests,
             "top_expertise": top_expertise
-        })
+        }
 
 from rest_framework.permissions import IsAdminUser
 from django.db.models import Sum
@@ -836,6 +885,7 @@ class ImageUploadView(APIView):
     Endpoint to upload a real profile photo.
     """
     permission_classes = [IsAuthenticated]
+    throttle_classes = limited_by('upload_hour', 'upload_day')
 
     def post(self, request, *args, **kwargs):
         profile = request.user.profile
@@ -863,6 +913,9 @@ class TrustScoreView(APIView):
     """
     permission_classes = [IsAuthenticated]
 
+    def get_throttles(self):
+        return [t() for t in profile_view_limits(self.request, self.kwargs.get('username'))]
+
     def get(self, request, username, *args, **kwargs):
         from django.contrib.auth.models import User
         try:
@@ -885,6 +938,7 @@ class TrustScoreView(APIView):
 
 class ReportUserView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = limited_by('report_day')
 
     def post(self, request, username, *args, **kwargs):
         from django.contrib.auth.models import User
@@ -923,6 +977,7 @@ class ReportUserView(APIView):
 
 class BlockUserView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = limited_by('block_day')
 
     def post(self, request, username, *args, **kwargs):
         from django.contrib.auth.models import User
@@ -1088,6 +1143,7 @@ class ExportMyDataView(APIView):
     Other people's private data is left out: for reports and blocks we show only usernames.
     """
     permission_classes = [IsAuthenticated]
+    throttle_classes = limited_by('export_day')
 
     SKIP = {'password', 'verification_code', 'fcm_token', 'interests_embedding', 'expertise_embedding'}
 

@@ -106,6 +106,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'chat.limits.AdminLoginLimit',  # stops password guessing on the admin sign-in page
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'chat.middleware.NoCacheMiddleware', # Custom middleware
@@ -152,10 +153,19 @@ REST_FRAMEWORK = {
         'rest_framework.throttling.AnonRateThrottle',
         'rest_framework.throttling.UserRateThrottle'
     ],
+    # Logged-out visitors are counted per internet address. A campus or mobile network can
+    # put hundreds of people behind one address, so this is generous; sign-in, sign-up and
+    # everything costly have their own limits in chat/limits.py.
     'DEFAULT_THROTTLE_RATES': {
-        'anon': '30/minute',
+        'anon': '120/minute',
         'user': '300/minute'
-    }
+    },
+    # nginx adds the visitor's real address as the LAST entry of X-Forwarded-For. Without
+    # this, the whole header was used as the visitor's identity, so anyone could dodge every
+    # per-address limit by sending a made-up header. (Before putting Cloudflare in front,
+    # run: bash deploy/harden_nginx.sh --cloudflare)
+    'NUM_PROXIES': int(os.environ.get('NUM_PROXIES', 1)),
+    'EXCEPTION_HANDLER': 'chat.limits.exception_handler',
 }
 
 from datetime import timedelta
@@ -268,6 +278,9 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+    },
+    {
+        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
     },
 ]
 

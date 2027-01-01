@@ -99,3 +99,17 @@ To test search with fake people and the real AI: `python manage.py seed_test_pro
 ## 6. Don't lose data again
 
 Add a daily backup that is copied **off the server**, for example to S3 in the new account (`deploy/backup_postgres.sh` in cron). If an account has trouble again, the data survives.
+
+## Flood limits (run once on a new server)
+
+```bash
+cd /home/ubuntu/glysmork
+bash deploy/harden_nginx.sh
+```
+
+This makes nginx refuse floods from a single address before they reach the app, drops very slow
+requests sooner, and raises how many connections nginx can hold. It tests the new settings and
+puts the old ones back by itself if anything is wrong. `bash deploy/harden_nginx.sh --undo`
+removes it. Before switching Cloudflare on for `api.glysmork.com`, run
+`bash deploy/harden_nginx.sh --cloudflare` so the server still sees each visitor's real address.
+The per-account limits and daily caps are in `chat/limits.py` and need no setup.

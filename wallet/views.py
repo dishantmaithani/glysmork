@@ -7,6 +7,7 @@ from .models import Payment, Subscription, SubscriptionPlan, GemLedger
 import razorpay
 from django.utils import timezone
 from datetime import timedelta
+from chat.limits import limits as limited_by
 
 # Razorpay Client
 razorpay_client = razorpay.Client(auth=(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET))
@@ -36,6 +37,7 @@ class PlanListView(APIView):
 
 class CreateOrderView(APIView):
     permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = limited_by('order_hour')
 
     def post(self, request):
         if not payments_ready():
